@@ -1,4 +1,4 @@
-__version__ = '26.11.23'
+__version__ = '26.12.4'
 
 from .piscope import piscope
 from .llmrun import llmrun

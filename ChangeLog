@@ -1,3 +1,9 @@
+2026 12/04
+        * added hold to book_viewer_interactive.
+
+2026 11/23
+        * minor fixes in edit_list
+
 2026 9/4
 	* Picked up mpl-311 branch
 	** axes3Dmod::view_init is simplified just to call baseclass method.
