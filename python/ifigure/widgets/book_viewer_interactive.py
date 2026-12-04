@@ -147,7 +147,7 @@ def allow_interactive_call(method):
         metadata = pop_metadata(kargs)
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
-        hold, kargs = ProcessKeywords(kargs, 'hold', value=True)
+        hold, kargs = ProcessKeywords(kargs, 'hold', value=self._interactive_hold)
         autonext, kargs = ProcessKeywords(kargs, 'autonext', value=True)
 
         f_page = self.get_page()
@@ -193,7 +193,7 @@ def allow_interactive_call_autonext_false(method):
 
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
-        hold, kargs = ProcessKeywords(kargs, 'hold', value=True)
+        hold, kargs = ProcessKeywords(kargs, 'hold', value=self._interactive_hold)
         autonext, kargs = ProcessKeywords(kargs, 'autonext', value=False)
 
         f_page = self.get_page()
@@ -315,8 +315,24 @@ def share_doc_string(method):
 
 class BookViewerInteractive(object):
     def __init__(self):
+        self._interactive_hold = True
         self._interactive_update = True
         self._interactive_update_request = ([], [])
+
+    def hold(self, value=None):
+        """
+        Get or set this viewer's default for retaining existing plots.
+
+        Accept True/False, 1/0, or 'on'/'off'. Direct viewer plotting holds
+        existing plots by default. A plotting call's hold keyword overrides
+        this setting, and oplot always holds. The module-level interactive
+        hold setting is separate and is passed explicitly by that interface.
+        """
+        if value is None:
+            return self._interactive_hold
+        from ifigure.utils.cbook import on_off_args
+        self._interactive_hold = on_off_args(value)
+        self._hold_default = False
 
     def add_interative(self, obj, parent=None, floating=False):
         # first check if any page does exist
