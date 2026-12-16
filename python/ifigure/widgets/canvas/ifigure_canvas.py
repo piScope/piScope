@@ -4078,15 +4078,13 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
             fname = '.'.join(ret.split('.')[:-1])
             try:
                 self.GetTopLevelParent().save_multipdf(filename=fname + '.pdf')
-            except BaseException:
-                import traceback
-                print(traceback.format_exc())
-            if (matplotlib.rcParams['text.usetex'] and
-                    not org_rc[0]):
-                call_convert_to_tex_style_text(False)
-            matplotlib.rcParams['text.usetex'] = org_rc[0]
-            matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
-            matplotlib.rcParams['font.family'] = org_rc[2]
+            finally:
+                if (matplotlib.rcParams['text.usetex'] and
+                        not org_rc[0]):
+                    call_convert_to_tex_style_text(False)
+                matplotlib.rcParams['text.usetex'] = org_rc[0]
+                matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
+                matplotlib.rcParams['font.family'] = org_rc[2]
             return
 
         image_dpi = wx.GetApp().TopWindow.aconfig.setting['image_dpi']
@@ -4107,15 +4105,17 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
                 call_savefig_method(self, 'print_pdf',
                                     ret + '.pdf', dpi=image_dpi)
         except BaseException:
+            if ret[-4:] == '.pdf':
+                raise
             import traceback
             print(traceback.format_exc())
-
-        if (matplotlib.rcParams['text.usetex'] and
-                not org_rc[0]):
-            call_convert_to_tex_style_text(False)
-        matplotlib.rcParams['text.usetex'] = org_rc[0]
-        matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
-        matplotlib.rcParams['font.family'] = org_rc[2]
+        finally:
+            if (matplotlib.rcParams['text.usetex'] and
+                    not org_rc[0]):
+                call_convert_to_tex_style_text(False)
+            matplotlib.rcParams['text.usetex'] = org_rc[0]
+            matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
+            matplotlib.rcParams['font.family'] = org_rc[2]
 
     def export_hdf(self):
 

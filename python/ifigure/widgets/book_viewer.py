@@ -1104,7 +1104,6 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
 
     def onSaveImage(self, evt):
         self.canvas.save_pic()
-        evt.Skip()
 
     def onExportHDF(self, evt):
         self.canvas.export_hdf()
@@ -1795,32 +1794,26 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
                 self.draw()
                 time.sleep(0.01)
 
-        param = []
-        ret0 = '.'.join(filename.split('.')[:-1])
+        from tempfile import TemporaryDirectory
+        from PyPDF2 import PdfReader, PdfWriter
 
-        from PyPDF2 import PdfFileReader, PdfFileWriter
-
-        output = PdfFileWriter()
+        output = PdfWriter()
         image_dpi = wx.GetApp().TopWindow.aconfig.setting['image_dpi']
 
         from ifigure.matplotlib_mod.mpl_utils import call_savefig_method
 
-        for k in range(self.num_page()):
-            # print('printing page: ' + str(k))
-            show_page(k)
-            self.draw()
-            name = ret0+'_'+str(k)+'.pdf'
-            call_savefig_method(self.canvas, 'print_pdf', name, dpi=image_dpi)
+        with TemporaryDirectory(prefix='piscope-pdf-') as tmpdir:
+            for k in range(self.num_page()):
+                show_page(k)
+                self.draw()
+                name = os.path.join(tmpdir, 'page'+str(k)+'.pdf')
+                call_savefig_method(self.canvas, 'print_pdf', name, dpi=image_dpi)
 
-            page = PdfFileReader(name)
-            output.addPage(page.getPage(0))
+                page = PdfReader(name)
+                output.add_page(page.pages[0])
 
-        with open(filename, 'wb') as output_stream:
-            output.write(output_stream)
-
-        for k in range(self.num_page()):
-            # print("removing", ret0+'_'+str(k)+'.pdf')
-            os.remove(ret0+'_'+str(k)+'.pdf')
+            with open(filename, 'wb') as output_stream:
+                output.write(output_stream)
 
     def isPropShown(self):
         pe = self.property_editor
