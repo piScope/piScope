@@ -68,6 +68,9 @@ class FigSpec(FigImage):
         obj = set_hidden_vars(obj)
         for name in ('v', 't', 'interp', 'shading', 'alpha',):
             obj.setvar(name, v[name])
+        for name in ('NFFT', 'noverlap', 'sides', 'window', 'detrend', 'pad_to'):
+            obj.setvar(name, v[name])
+            obj.setp(name, v[name])
         obj.setp("use_tri", False)
         if v['cmap'] is not None:
             kywds['cmap'] = v['cmap']
@@ -123,15 +126,18 @@ class FigSpec(FigImage):
                                     pad_to=pad_to,
                                     sides=sides,
                                     scale_by_freq=None)
-            self.setp("x", x + t[0])
-            self.setp("y", y)
-            self.setp("z", z)
         except:
             traceback.print_exc()
             self.setp("x", None)
             self.setp("y", None)
             self.setp("z", None)
             return False
+        if x.size < 2:
+            raise ValueError('spec requires at least two time bins; '
+                             'use more input samples or adjust NFFT/noverlap')
+        self.setp("x", x + t[0])
+        self.setp("y", y)
+        self.setp("z", z)
         return True
 
     def _rebuild_artist(self):

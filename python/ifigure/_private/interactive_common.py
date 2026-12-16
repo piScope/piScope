@@ -428,11 +428,50 @@ _RAW_DOCS = {
            box = np.array([[0,1,2,3]])
            figure();solid(ptx, box)
     ''',
-    'spec': '''
-        spectram
-        spec(t, v)
-        spec(v)
-    ''',
+    'spec': """
+        Plot an editable spectrogram (power spectral density versus time).
+
+        spec(v, **kwargs)
+        spec(t, v, **kwargs)
+
+        v : one-dimensional signal samples.
+        t : uniformly spaced sample times, with the same length as v.
+            If omitted, sample times are 0, 1, ..., len(v)-1.
+            The sampling frequency is 1/(t[1] - t[0]); supply t to set it.
+
+        FFT options:
+            NFFT : samples per FFT window (default: 256).
+            noverlap : samples shared by adjacent windows (default: 128).
+                Must be nonnegative and less than NFFT.
+            window : 'hanning' (default), 'none', 'blackman', 'hamming',
+                or 'bartlett'. Use a string name, not a callable.
+            detrend : 'none' (default), 'mean', or 'linear'.
+            sides : 'onesided' (default), 'twosided', or 'default'.
+                'default' selects one-sided output for real input and
+                two-sided output for complex input.
+            pad_to : FFT length after zero padding; 'none' (default)
+                or None uses NFFT. Zero padding does not add time bins.
+
+        Image options include cmap (default: 'jet') and alpha (default: 1.0).
+        The signal is retained so FFT settings can be edited in the GUI.
+        Returns the FigSpec plot object (a proxy when using a client).
+
+        At least two time bins are required. With valid NFFT/noverlap settings,
+        supply at least 2*NFFT - noverlap samples (384 with the defaults).
+        Too few time bins raises ValueError; a remote client receives this
+        as RemoteError. Use more samples or adjust NFFT and noverlap together.
+
+        Examples:
+            import numpy as np
+            t = np.arange(2048) / 1000.0
+            v = np.sin(2*np.pi*50*t)
+            figure()
+            spec(t, v, cmap='viridis')
+
+            # A shorter FFT window for a 32-sample signal:
+            figure()
+            spec(t[:32], v[:32], NFFT=16, noverlap=8)
+    """,
     'specgram': '''
         plot spectrogram. Run matplotlib.pyplot.specgram
         and call image using the returnd spectrum.
