@@ -13,6 +13,7 @@ from ifigure.widgets.undo_redo_history import UndoRedoFigobjProperty
 from ifigure.widgets.undo_redo_history import UndoRedoFigobjMethod
 import ifigure.utils.debug as debug
 import traceback
+from ifigure._private.client_execution import remote_errors, script_viewer_command
 '''
    BookViewrInteractive
 
@@ -193,7 +194,7 @@ def allow_interactive_call(method):
     _update_docs(method, method2)
 
     method2._client_context = True
-    return method2
+    return script_viewer_command(method2)
 
 
 def allow_interactive_call_autonext_false(method):
@@ -247,7 +248,7 @@ def allow_interactive_call_autonext_false(method):
     _update_docs(method, method2)
 
     method2._client_context = True
-    return method2
+    return script_viewer_command(method2)
 
 
 def allow_interactive_call_page(method):
@@ -289,7 +290,7 @@ def allow_interactive_call_page(method):
     _update_docs(method, method2)
 
     method2._client_context = True
-    return method2
+    return script_viewer_command(method2)
 
 
 def allow_interactive_call2(method):
@@ -314,7 +315,7 @@ def allow_interactive_call2(method):
     _update_docs(method, method2)
 
     method2._client_context = True
-    return method2
+    return script_viewer_command(method2)
 
 
 def share_doc_string_simple(method):
@@ -325,7 +326,7 @@ def share_doc_string_simple(method):
 
     _update_docs(method, method2)
 
-    return method2
+    return script_viewer_command(method2)
 
 
 def share_doc_string(method):
@@ -343,7 +344,7 @@ def share_doc_string(method):
     _update_docs(method, method2)
 
     method2._client_context = True
-    return method2
+    return script_viewer_command(method2)
 
 
 class BookViewerInteractive(object):
@@ -352,6 +353,7 @@ class BookViewerInteractive(object):
         self._interactive_update = True
         self._interactive_update_request = ([], [])
 
+    @script_viewer_command
     def hold(self, value=None):
         """
         Get or set this viewer's default for retaining existing plots.
@@ -390,6 +392,8 @@ class BookViewerInteractive(object):
                 if isinstance(parent, FigAxes):
                     parent.adjust_axes_range()
                 obj.realize()
+                if remote_errors.get():
+                    self._finish_histogram_ranges(obj)
             else:
                 self._interactive_update_request[0].append(obj)
                 if not parent in self._interactive_update_request[1]:
@@ -397,8 +401,16 @@ class BookViewerInteractive(object):
         except Exception:
             logging.exception("ifigure_app: realize() failed")
             obj.destroy()
+            if remote_errors.get():
+                raise
             return None
         return obj
+
+    def _finish_histogram_ranges(self, obj):
+        from ifigure.mto.fig_hist import FigHist
+        for child in obj.walk_tree():
+            if isinstance(child, FigHist):
+                child.call_adjust_range()
 
     def increment_isec(self):
         '''
@@ -426,6 +438,7 @@ class BookViewerInteractive(object):
         else:
             self.canvas._isec = self.isec()-1
 
+    @script_viewer_command
     def update(self, value):
         from ifigure.mto.fig_axes import FigAxes
         if value:
@@ -433,13 +446,19 @@ class BookViewerInteractive(object):
                 for parent in self._interactive_update_request[1]:
                     if isinstance(parent, FigAxes):
                         parent.adjust_axes_range()
-                for obj in self._interactive_update_request[0]:
+                pending = self._interactive_update_request[0]
+                while pending:
+                    obj = pending.pop(0)
                     try:
                         obj.realize()
-                    except:
+                        if remote_errors.get():
+                            self._finish_histogram_ranges(obj)
+                    except Exception:
                         traceback.print_exc()
-                        print("failed to realize (destroied)" + str(obj))
+                        print("failed to realize (destroyed)" + str(obj))
                         obj.destroy()
+                        if remote_errors.get():
+                            raise
                 self._interactive_update_request = ([], [])
                 ifigure.events.SendChangedEvent(
                     self.book, w=self, useProcessEvent=True)
@@ -870,11 +889,13 @@ class BookViewerInteractive(object):
         self.canvas.set_axes_selection(ax._artists[0])
         self.canvas.toolbar.Show3DMenu()
 
+    @script_viewer_command
     def oplot(self, *args, **kargs):
         kargs['hold'] = True
         v = self.plot(*args, **kargs)
         return v
 
+    @script_viewer_command
     def oerrorbar(self, *args, **kargs):
         kargs['hold'] = True
         v = self.errorbar(*args, **kargs)
@@ -960,6 +981,8 @@ class BookViewerInteractive(object):
         try:
             obj = cls(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             traceback.print_exc()
             print(x)
             return
@@ -1043,6 +1066,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigTriplot(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1060,6 +1085,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigSpline(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1072,6 +1099,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigContour(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1083,6 +1112,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigContour(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1093,6 +1124,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigScatter(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1166,7 +1199,8 @@ class BookViewerInteractive(object):
                 kargs['weights'] = w[0]
                 kargs['color'] = color[0]
                 obj = FigHist(x[0], *args, **kargs)
-                wx.CallAfter(obj.call_adjust_range)
+                if not remote_errors.get():
+                    wx.CallAfter(obj.call_adjust_range)
             else:
                 obj = FigGrp()
                 for k, xx in enumerate(x):
@@ -1175,8 +1209,11 @@ class BookViewerInteractive(object):
                     obj2 = FigHist(xx, *args, **kargs)
                     name = obj.get_next_name(obj2.get_namebase())
                     obj.add_child(name, obj2)
-                wx.CallAfter(obj2.call_adjust_range)
+                if not remote_errors.get():
+                    wx.CallAfter(obj2.call_adjust_range)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1190,6 +1227,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigTricontour(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1201,6 +1240,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigTricontour(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1214,6 +1255,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigImage(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1229,6 +1272,8 @@ class BookViewerInteractive(object):
             else:
                 obj = FigQuiver(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1241,6 +1286,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigQuiver3D(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1276,6 +1323,9 @@ class BookViewerInteractive(object):
                                          pad_to=None,
                                          sides='default',
                                          scale_by_freq=None)
+        if bins.size < 2:
+            raise ValueError('specgram requires at least two time bins; '
+                             'use more input samples or adjust NFFT/noverlap')
 #        im.remove()
         freqs = freqs + Fc
         obj = self.image(bins, freqs, Pxx, **kwargs)
@@ -1287,6 +1337,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigSpec(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1297,6 +1349,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigTripcolor(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1307,6 +1361,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigAxline(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1318,6 +1374,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigAxlineC(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1328,6 +1386,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigAxspan(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1339,6 +1399,8 @@ class BookViewerInteractive(object):
         try:
             obj = FigAxspanC(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1357,6 +1419,8 @@ class BookViewerInteractive(object):
 
             obj = FigText(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
 
@@ -1375,6 +1439,8 @@ class BookViewerInteractive(object):
             #kargs['autonext'] = False
             obj = FigArrow(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1388,6 +1454,8 @@ class BookViewerInteractive(object):
                 kargs['trans'] = ['figure']*4
             obj = FigArrow(*args, **kargs)
         except ValueError as x:
+            if remote_errors.get():
+                raise
             print(x)
             return
         return obj
@@ -1498,6 +1566,7 @@ class BookViewerInteractive(object):
         return obj
 
     ## this is an alias
+    @script_viewer_command
     def surface(self, x, y, z, **kargs):
         return self.surf(x, y, z, **kargs)
 
@@ -1699,6 +1768,7 @@ class BookViewerInteractive(object):
             else:
                 print('Unkonw keyword: ' + args[0])
 
+    @script_viewer_command
     def view(self, *args, **kargs):
         return self._view(*args, **kargs)
 
@@ -1823,9 +1893,13 @@ class BookViewerInteractive(object):
                     ll.append(listparam[p])
 
         if len(ll) == 0:
+            if remote_errors.get():
+                raise ValueError('Property ' + name + ' is not found')
             print('Property '+name + ' is not found')
             return
         if len(ll) > 1:
+            if remote_errors.get():
+                raise ValueError('Property name is ambiguous: ' + name)
             print('More thant two properties are found by '+name)
             print('Please inform developer this problem')
             return

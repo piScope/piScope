@@ -1,3 +1,4 @@
+from ifigure._private.client_execution import script_viewer_command
 #
 #         figure_viewer (book viewer)
 #         subset of ifigure_app.
@@ -1326,6 +1327,7 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
     def last_draw_time(self):
         return self.canvas._last_draw_time
 
+    @script_viewer_command
     def get_axes(self, ipage=None, iaxes=None):
         f_page = self.get_page(ipage=ipage)
 
@@ -1350,6 +1352,7 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
         self.canvas.set_axes_selection(fig_axes._artists[0])
         self.canvas.unselect_all()
 
+    @script_viewer_command
     def get_page(self, ipage=None):
         if ipage is None:
             # place figobj into current page

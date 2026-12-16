@@ -589,6 +589,62 @@ class SimpleShell(ShellBase):
         self.Execute(text)
         return
 
+    def execute_text_recorded(self, text):
+        """
+        Execute one script in the shared namespace and record its completion.
+        """
+        import traceback
+        import uuid
+        from ifigure._private.client_protocol import error_details
+
+        if self.waiting or self.reader.isreading or self.more:
+            raise RuntimeError('The shell is busy or has an incomplete command')
+
+        record = dict(done=False, error=None)
+        namespace = self.lvar
+        helper = '_piscope_execute_' + uuid.uuid4().hex
+        pending = self.GetTextRange(self.promptPosEnd, self.GetTextLength())
+        selection = tuple(pos - self.promptPosEnd for pos in self.GetSelection())
+        streams = (sys.stdin, sys.stdout, sys.stderr)
+        interp_streams = (self.interp.stdin, self.interp.stdout, self.interp.stderr)
+
+        def run():
+            try:
+                exec(compile(text, '<piscope-client>', 'exec'), namespace)
+            except BaseException as error:
+                record['error'] = error_details(error, 'execute')
+                traceback.print_exc()
+            finally:
+                record['done'] = True
+
+        def deny_input(*args, **kwargs):
+            raise RuntimeError('Interactive stdin is unavailable during recorded execution')
+
+        # wx's stdin wrapper retains the bound readline method from construction.
+        old_readline = self.reader.readline
+        old_readlines = self.reader.readlines
+        old_shell_readline = self.readline
+        namespace[helper] = run
+        self.reader.readline = deny_input
+        self.reader.readlines = deny_input
+        self.readline = deny_input
+        try:
+            self.Execute(helper + '()')
+            if not record['done']:
+                raise RuntimeError('Recorded shell execution did not complete')
+            return record
+        finally:
+            namespace.pop(helper, None)
+            self.reader.readline = old_readline
+            self.reader.readlines = old_readlines
+            self.readline = old_shell_readline
+            sys.stdin, sys.stdout, sys.stderr = streams
+            self.interp.stdin, self.interp.stdout, self.interp.stderr = interp_streams
+            start = self.promptPosEnd
+            self.SetSelection(start, self.GetTextLength())
+            self.ReplaceSelection(pending)
+            self.SetSelection(*(start + max(0, pos) for pos in selection))
+
     def execute_and_hide_main(self, text):
         self.Execute(text)
         self.Execute('import wx;wx.GetApp().TopWindow.goto_no_mainwindow()')

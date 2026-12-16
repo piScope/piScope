@@ -3,6 +3,7 @@ GUI-thread identity resolution and per-request external plotting targets.
 """
 
 import re
+from copy import deepcopy
 
 from ifigure.mto.treedict import TreeDict
 from ifigure.mto.fig_book import FigBook
@@ -94,6 +95,21 @@ class Targets:
         viewer = self.app.aviewer
         if viewer is not None and viewer.book is not None:
             self.select(state, viewer)
+        return self.layout(state)
+
+    def layout(self, state):
+        # Snapshot identities for local buffered selection; the server still
+        # validates live membership when the batch executes.
+        for target in state['targets'].values():
+            try:
+                book = self.resolve(target['book'], FigBook)
+            except RuntimeError:
+                target['layout'] = []
+                continue
+            target['layout'] = [
+                (self.reference(page), [self.reference(page.get_axes(i))
+                                        for i in range(page.num_axes())])
+                for page in book.walk_page()]
         return state
 
     def select(self, state, viewer, default=True, refresh=False):
@@ -193,15 +209,19 @@ class PlotContext:
 
     def __exit__(self, exc_type, exc, tb):
         viewer = self.viewer
+        def live_refs(objects):
+            proj = self.targets.app.proj
+            return [self.targets.reference(obj) for obj in objects
+                    if proj is not None and proj.find_by_id(obj.id) is obj]
         try:
-            if exc_type is None and viewer.book is not None:
-                if (self.capture_selection or self.target['page'] is None or
+            if viewer.book is not None:
+                if exc_type is None and (self.capture_selection or self.target['page'] is None or
                         self.target['axes'] is None):
                     self.target.update(self.targets.selection(viewer))
                 self.target.update(hold=viewer._interactive_hold,
                                    update=viewer._interactive_update,
                                    z_base=viewer._z_base,
-                                   pending=tuple([self.targets.reference(obj) for obj in objs]
+                                   pending=tuple(live_refs(objs)
                                                  for objs in viewer._interactive_update_request))
         finally:
             (viewer._interactive_hold, viewer._interactive_update,
@@ -330,3 +350,44 @@ def dispatch(targets, name, args, kwargs, mode, state, reference=None):
                 viewer.isec(viewer.get_page().i_axes(axes))
                 viewer.set_axes(axes)
         return result, state
+
+
+def dispatch_batch(targets, commands, state):
+    from ifigure._private.client_protocol import ExecutionFailure, error_details
+    from ifigure._private.client_buffer import eligible
+    for index, command in enumerate(commands):
+        name = command['name']
+        candidate = deepcopy(state)
+        try:
+            if not eligible(name, command['args'], command['kwargs']):
+                raise ValueError('Command is unavailable in buffered(): ' + name)
+            captured = command['target']
+            book = targets.resolve(captured['book'], FigBook)
+            candidate['default'] = command['default']
+            target = candidate['targets'][book.id]
+            target.update(page=captured['page'], axes=captured['axes'])
+            args, kwargs = command['args'], dict(command['kwargs'])
+            # Resolve selection identities at execution, never re-interpret a
+            # captured index against a layout reordered by another client.
+            if name in ('showpage', 'isec', 'isection'):
+                page = targets.resolve(target['page'], FigPage)
+                if name == 'showpage':
+                    args, kwargs = (book.i_page(page),), {}
+                else:
+                    axes = targets.resolve(target['axes'], FigAxes)
+                    args, kwargs = (page.i_axes(axes),), {}
+            _, candidate = dispatch(targets, name, args, kwargs, 'fixed',
+                                    candidate, command['reference'])
+            state = candidate
+        except Exception as error:
+            reconcile_pending(state, candidate)
+            raise ExecutionFailure(error_details(error, name, index), state) from error
+    return targets.layout(state)
+
+
+def reconcile_pending(state, candidate):
+    # Realization may consume/destroy queued objects before failing. Preserve
+    # that progress, without adopting selection changes from a failed command.
+    for key, target in state['targets'].items():
+        if key in candidate['targets']:
+            target['pending'] = candidate['targets'][key]['pending']

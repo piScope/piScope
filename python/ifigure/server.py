@@ -170,8 +170,16 @@ class Server(object):
         return server is not None, server, HOST, PORT
 
     def process(self, command):
+        from ifigure._private.client_execution import remote_execution
+        with remote_execution():
+            return self._process(command)
+
+    def _process(self, command):
+        from copy import deepcopy
         import ifigure.interactive
-        from ifigure._private.client_target import Targets, dispatch
+        from ifigure._private.client_target import (
+            Targets, dispatch, dispatch_batch, reconcile_pending)
+        from ifigure._private.client_execution import ScriptContext
 
         Server.records.append(command)
 
@@ -194,8 +202,17 @@ class Server(object):
             ret = None
 
         elif ctype == 't':  # execute text
-            shell.execute_text(command[1])
-            ret = 'ok'
+            mode, state = command[2:] if len(command) > 2 else ('gui', None)
+            with ScriptContext(targets, mode, state) as context:
+                record = shell.execute_text_recorded(command[1])
+            if record['error'] is not None:
+                raise protocol.ExecutionFailure(record['error'], context.state)
+            ret = dict(value='ok', state=targets.layout(context.state))
+            if len(command) == 2:
+                ret = 'ok'
+
+        elif ctype == 'batch':
+            ret = dispatch_batch(targets, command[1], command[2])
 
         elif ctype == 'capture':
             ret = targets.capture()
@@ -210,13 +227,22 @@ class Server(object):
             state = kwargs.pop('_target_state', None)
             reference = kwargs.pop('_object_reference', None)
             return_proxy = kwargs.pop('_return_proxy', False)
-            value, state = dispatch(targets, command[1], command[2], kwargs,
-                                    mode, state, reference)
+            candidate = deepcopy(state)
+            try:
+                value, candidate = dispatch(targets, command[1], command[2], kwargs,
+                                            mode, candidate, reference)
+            except Exception as error:
+                if state is not None:
+                    reconcile_pending(state, candidate)
+                    raise protocol.ExecutionFailure(
+                        protocol.error_details(error, command[1]), state) from error
+                raise
+            state = candidate
             ret = targets.encode(value) if return_proxy else value
             if ctype == 'f':
                 ret = None
             if session_call:
-                ret = dict(value=ret, state=state)
+                ret = dict(value=ret, state=targets.layout(state))
 
         elif ctype == 'h':
             ret = eval(command[1], globals(), shell.lvar)

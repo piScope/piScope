@@ -40,6 +40,11 @@ def _wire_value(value, session):
         value.session._check_selected()
         if value.session is not session:
             raise RuntimeError('The plotting handle belongs to another session')
+        if session._buffer is not None:
+            ref = value._reference
+            if (ref['application_id'] != session.application_id or
+                    ref['generation'] != session._target_state['generation']):
+                raise ValueError('Buffered handle belongs to a replaced project')
         return {_PROXY_MARKER: value._reference}
     if isinstance(value, dict):
         return {key: _wire_value(item, session) for key, item in value.items()}
@@ -114,6 +119,7 @@ class Session:
         self._targeting = None
         self._target_state = None
         self._capture = None
+        self._buffer = None
 
     @property
     def targeting(self):
@@ -148,12 +154,46 @@ class Session:
 
     def _request(self, command):
         self._check_selected()
-        return protocol.exchange(self.host, self.port, command,
-                                 application_id=self.application_id,
-                                 timeout=self.execution_timeout)
+        self._check_not_buffering()
+        try:
+            return protocol.exchange(self.host, self.port, command,
+                                     application_id=self.application_id,
+                                     timeout=self.execution_timeout)
+        except protocol.RemoteError as error:
+            if 'state' in error.details:
+                self._target_state = error.details['state']
+            raise
+
+    def _check_not_buffering(self):
+        if self._buffer is not None:
+            raise RuntimeError('Operation is unavailable inside buffered()')
+
+    def buffered(self):
+        """
+        Submit supported fixed-target edits together on successful block exit.
+        """
+        from ifigure._private.client_buffer import Buffer
+        self._check_not_buffering()
+        if self.targeting != 'fixed':
+            raise RuntimeError('buffered() requires fixed targeting')
+        return Buffer(self)
+
+    def execute(self, source):
+        """
+        Run one script in the shared shell, raising on its first unhandled error.
+        """
+        self._check_not_buffering()
+        if not isinstance(source, str):
+            raise TypeError('source must be a string')
+        self._finish_capture()
+        result = self._request(('t', source, self.targeting, self._target_state))
+        self._target_state = result['state']
+        return result['value']
 
     def _command(self, name, args, kargs, reference=None):
         self._check_selected()
+        if self._buffer is not None:
+            return self._buffer.collect(name, args, kargs, reference)
         self._finish_capture()
         kargs = _wire_value(dict(kargs), self)
         args = _wire_value(args, self)
@@ -211,6 +251,7 @@ class Session:
         Relinquish ownership and invalidate handles, leaving piScope running.
         """
         global _selected_session
+        self._check_not_buffering()
         if not self._valid:
             return
         if self._capture is not None:
@@ -256,6 +297,7 @@ class Session:
         Signal the retained local process identity without contacting the GUI.
         """
         self._check_selected()
+        self._check_not_buffering()
         signum = signals.SIGKILL if signal is None else signal
         try:
             self._identity.send_signal(signum)
@@ -316,6 +358,8 @@ def launch(filename=None, *, exe=None, targeting=None):
     """
     Start a local piScope application and select an owned session.
     """
+    if _selected_session is not None:
+        _selected_session._check_not_buffering()
     _validate_targeting(targeting)
     command = [sys.executable if exe is None else exe, '-m', 'ifigure', '-s', '-q', '-n']
     if filename is not None:
@@ -357,6 +401,8 @@ def connect(port, host='localhost', *, targeting=None):
     """
     Select an existing local piScope application without taking ownership.
     """
+    if _selected_session is not None:
+        _selected_session._check_not_buffering()
     _validate_targeting(targeting)
     if host not in ('localhost', '127.0.0.1', '::1'):
         raise ValueError('Client sessions currently support local piScope applications only')
@@ -373,11 +419,9 @@ def _ensure_connection():
 
 def execute(source):
     """
-    Execute source in piScope's shell (recorded shell errors are a later stage).
+    Execute one recorded script in piScope's shared shell namespace.
     """
-    if not isinstance(source, str):
-        raise TypeError('source must be a string')
-    return _ensure_connection()._request(('t', source))
+    return _ensure_connection().execute(source)
 
 
 def _send_message(command, *args, **kargs):

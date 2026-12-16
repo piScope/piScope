@@ -56,6 +56,10 @@ def _bind_public_api():
             target = getattr(_ACTIVE_BACKEND, _name)
         else:
             continue
+        if is_app_backend and (_name in COMMON_API or
+                               _name in ('aviewer', 'get_page', 'get_axes', 'draw')):
+            from ifigure._private.client_execution import script_command
+            target = script_command(target)
         globals()[_name] = target
 
     for _name in list(globals()):

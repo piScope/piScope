@@ -10,7 +10,7 @@ import traceback
 
 
 PROTOCOL = 'piscope'
-VERSION = 2
+VERSION = 3
 CONNECT_TIMEOUT = 2.0
 
 
@@ -30,6 +30,23 @@ class OutcomeUnknown(ConnectionError):
     """
 
 
+class ExecutionFailure(Exception):
+    """
+    Carry serializable error details and the last confirmed target state.
+    """
+    def __init__(self, details, state):
+        self.details = dict(details, state=state)
+        super().__init__(details['message'])
+
+
+def error_details(error, command, index=None):
+    details = dict(type=type(error).__name__, message=str(error),
+                   command=command, traceback=traceback.format_exc())
+    if index is not None:
+        details['index'] = index
+    return details
+
+
 def command_name(command):
     if not isinstance(command, (tuple, list)) or not command:
         return None
@@ -41,9 +58,8 @@ def command_name(command):
 def reply(application_id, result=None, error=None, command=None):
     details = None
     if error is not None:
-        details = dict(type=type(error).__name__, message=str(error),
-                       command=command_name(command),
-                       traceback=traceback.format_exc())
+        details = (error.details if isinstance(error, ExecutionFailure) else
+                   error_details(error, command_name(command)))
     return dict(protocol=PROTOCOL, version=VERSION,
                 application_id=application_id, ok=error is None,
                 result=result, error=details)

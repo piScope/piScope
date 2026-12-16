@@ -3,7 +3,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.cm import ScalarMappable
 
 from matplotlib.artist import allow_rasterization
-from ifigure.mto.fig_obj import FigObj
+from ifigure.mto.fig_obj import FigObj, mask_negative
 from ifigure.mto.axis_user import XUser, YUser, ZUser, CUser
 from ifigure.widgets.canvas.file_structure import *
 import ifigure
