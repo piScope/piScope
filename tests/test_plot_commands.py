@@ -88,6 +88,9 @@ def _build_2d_cases():
     xf = X.ravel()
     yf = Y.ravel()
     zf = Z.ravel()
+    sample_rate = 1000.0
+    sample_times = np.arange(2048) / sample_rate
+    spectrum_signal = np.sin(2*np.pi*50*sample_times)
 
     return [
         ('plot', lambda vv: vv.plot(x, y)),
@@ -106,8 +109,8 @@ def _build_2d_cases():
         ('tricontourf', lambda vv: vv.tricontourf(xf, yf, zf, 8)),
         ('image', lambda vv: vv.image(Z)),
         ('quiver', lambda vv: vv.quiver(qx, qy, qu, qv)),
-        ('specgram', lambda vv: vv.specgram(y)),
-        ('spec', lambda vv: vv.spec(y)),
+        ('specgram', lambda vv: vv.specgram(spectrum_signal, Fs=sample_rate)),
+        ('spec', lambda vv: vv.spec(sample_times, spectrum_signal)),
         ('tripcolor', lambda vv: vv.tripcolor(xf, yf, zf)),
         ('axline', lambda vv: vv.axline(0.5)),
         ('axlinec', lambda vv: vv.axlinec(0.3)),

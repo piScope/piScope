@@ -12,7 +12,7 @@ dprint1, dprint2, dprint3 = debug.init_dprints('FigTrisurface')
 class FigTrisurface(FigSurface):
     def __new__(self, *argc, **kywds):
         if len(argc) == 2 or len(argc) == 4:
-            tri = argc[0]
+            tri = np.asarray(argc[0])
             argc = argc[1:]
         else:
             tri = None
@@ -20,18 +20,10 @@ class FigTrisurface(FigSurface):
 
         if not hasattr(obj, '_tri'):
             obj._tri = None
+        if tri is not None:
+            obj.setvar('tri', tri)
 
         return obj
-
-    def __init__(self, *argc, **kywds):
-        if len(argc) == 2 or len(argc) == 4:
-            tri = argc[0]
-            argc = argc[1:]
-        else:
-            tri = None
-        if tri is not None:
-            self.setvar('tri', tri)
-        return FigSurface.__init__(self, *argc, **kywds)
 
     @classmethod
     def get_namebase(self):
@@ -130,12 +122,10 @@ class FigTrisurface(FigSurface):
             'linewidth') is None else self.getp('linewidth')
         kywds['shade'] = self.getvar('shade')
 
+        if self._tri is None:
+            self._tri = self.getvar('tri')
         args, self._tri = tri_args(x, y, self._tri)
         args.append(z.flatten().astype(float))
-        # if self.hasvar('tri'):
-        #    args = (self.getvar('tri'), z)
-        # else:
-        #    args = (x, y, z)
         self._artists = [container.plot_trisurf(*args, **kywds)]
 
         for artist in self._artists:
@@ -148,22 +138,6 @@ class FigTrisurface(FigSurface):
                 if cax is None:
                     dprint1('Error: cax is None')
                 cax.set_crangeparam_to_artist(artist)
-
-    def get_xrange(self, xrange=[None, None], scale='linear'):
-        if self.hasvar('tri'):
-            tri = self.getvar('tri')
-            return self._update_range(xrange, (np.nanmin(tri.x), np.nanmax(tri.x)))
-        else:
-            return super(FigTrisurface, self).get_xrange(xrange=xrange,
-                                                         scale='linear')
-
-    def get_yrange(self, yrange=[None, None], xrange=[None, None], scale='linear'):
-        if self.hasvar('tri'):
-            tri = self.getvar('tri')
-            return self._update_range(yrange, (np.nanmin(tri.y), np.nanmax(tri.y)))
-        else:
-            return super(FigTrisurface, self).get_yrange(yrange=yrange,
-                                                         xrange=xrange, scale='linear')
 
     def get_zrange(self, zrange=[None, None],
                    xrange=[None, None],

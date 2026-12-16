@@ -8,15 +8,17 @@ import ifigure.events
 
 
 class FigTripcolor(FigImage, TrianglePlots):
-    '''
+    """
+    tripcolor(z)
     tripcolor(x, y, z)
+    tripcolor(tri, z)
     tripcolor(tri, x, y, z)
-    '''
+    """
     default_rasterized = True
 
     def __new__(self, *args, **kywds):
-        if len(args) == 4:
-            tri = args[0]
+        if len(args) == 2 or len(args) == 4:
+            tri = np.asarray(args[0])
             args = args[1:]
         else:
             tri = None
@@ -32,14 +34,9 @@ class FigTripcolor(FigImage, TrianglePlots):
         return obj
 
     def __init__(self, *args,  **kywds):
-        if len(args) == 4:
-            tri = args[0]
-            args = args[1:]
-        else:
-            tri = None
         FigImage.__init__(self, *args, **kywds)
         TrianglePlots.__init__(self)
-        self._tri = tri
+        self._tri = self.getvar('tri')
 
     @classmethod
     def isTripColor(self):

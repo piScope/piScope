@@ -342,6 +342,8 @@ class FigImage(FigObj, XUser, YUser, ZUser, CUser):
             if self.getvar('use_tri'):
                 # print('redrawing tri image')
                 x, y, z = self.getp(('x', 'y', 'z'))
+                if x.size*y.size == z.size:
+                    x, y = np.meshgrid(x, y)
                 args, self._tri = tri_args(x, y, self._tri)
 
                 args.append(z.flatten().astype(float))

@@ -1,4 +1,3 @@
-from ifigure._private.client_execution import script_viewer_command
 #
 #         figure_viewer (book viewer)
 #         subset of ifigure_app.
@@ -38,6 +37,7 @@ import wx.aui as aui
 import ifigure
 import ifigure.events
 import ifigure.utils.cbook as cbook
+from ifigure._private.client_execution import script_viewer_command
 
 from ifigure.widgets.canvas.ifigure_canvas import ifigure_canvas
 from ifigure.widgets.property_editor import property_editor

@@ -20,28 +20,25 @@ class FigTricontour(FigContour, TrianglePlots):
     default_rasterized = True
 
     def __new__(self, *args, **kywds):
-        if len(args) == 5:
-            tri = args[0]
-            args = args[1:]
-        else:
-            tri = None
+        tri = None
+        if len(args) >= 4:
+            candidate = np.asarray(args[0])
+            if (candidate.ndim == 2 and candidate.shape[1] == 3 and
+                    np.issubdtype(candidate.dtype, np.integer)):
+                tri = candidate
+                args = args[1:]
         kywds['use_tri'] = True
         mask = kywds.pop('mask', None)
         obj = FigContour.__new__(self, *args, **kywds)
+        obj._tri = tri
         obj.setp('mask', mask)
         obj.setvar('mask', mask)
         return obj
 
     def __init__(self, *args,  **kywds):
-        if len(args) == 4:
-            tri = args[0]
-            args = args[1:]
-        else:
-            tri = None
         kywds['use_tri'] = True
         FigContour.__init__(self, *args, **kywds)
         TrianglePlots.__init__(self)
-        self._tri = tri
 
     @classmethod
     def isTripContour(self):

@@ -25,6 +25,7 @@ from ifigure.mto.treedict import TreeDict
 from ifigure.mto.py_code import PyCode
 from ifigure.mto.axis_user import XUser, YUser, ZUser, CUser
 from ifigure.mto.metadata import MetadataHolder
+from ifigure._private.client_execution import remote_errors
 import ifigure.utils.geom as geom
 import ifigure.events
 import logging
@@ -914,8 +915,10 @@ class FigObj(TreeDict, MetadataHolder):
 
         app = self.get_app()
         if app is not None:
-            import ifigure.widgets.dialog as dialog
-            ret = dialog.message(app, text, 'Export', 0)
+            # Client requests must not wait for an informational dialog.
+            if not remote_errors.get():
+                import ifigure.widgets.dialog as dialog
+                dialog.message(app, text, 'Export', 0)
             app.shell.SendShellEnterEvent()
 
     def onExport(self, event):

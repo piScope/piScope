@@ -528,44 +528,155 @@ _RAW_DOCS = {
     'tricontour': '''
         tri-contour plot
 
+        tricontour(x, y, z)
         tricontour(x, y, z, n)
         tricontour(x, y, z, v)
+        tricontour(tri, x, y, z)
         tricontour(tri, x, y, z, n)
         tricontour(tri, x, y, z, v)
-        tri can be evaluated by tri = delaunay(x, y) beforehand
+
+        tri is an integer triangle-index array of shape (ntri, 3).
+        It can be evaluated by tri = delaunay(x, y) beforehand.
+        n is a level count (default 7); v is an increasing list of levels.
+
+        For a matplotlib.tri.Triangulation object named triangulation:
+            tri = triangulation.triangles
+            tricontour(tri, triangulation.x, triangulation.y, z, 8)
+
+        z contains one value per vertex, in the same order as x and y.
+        To exclude masked triangles, use
+            tri = triangulation.get_masked_triangles()
+        instead of triangulation.triangles. Pass the array, not the object.
     ''',
     'tricontourf': '''
         tri-contour plot with fill mode
 
+        tricontourf(x, y, z)
         tricontourf(x, y, z, n)
         tricontourf(x, y, z, v)
+        tricontourf(tri, x, y, z)
         tricontourf(tri, x, y, z, n)
         tricontourf(tri, x, y, z, v)
-        tri can be evaluated by tri = delaunay(x, y) beforehand
+
+        tri is an integer triangle-index array of shape (ntri, 3).
+        It can be evaluated by tri = delaunay(x, y) beforehand.
+        n is a level count (default 7); v is an increasing list of levels.
+
+        For a matplotlib.tri.Triangulation object named triangulation:
+            tri = triangulation.triangles
+            tricontourf(tri, triangulation.x, triangulation.y, z, 8)
+        z contains one value per vertex, in the same order as x and y.
+
+        To exclude masked triangles, use
+            tri = triangulation.get_masked_triangles()
+        instead of triangulation.triangles. Pass the array, not the object.
     ''',
     'tripcolor': '''
-        tricolor : show image using triangulation
+        Draw a triangular color plot.
 
         tripcolor(z)
         tripcolor(x, y, z)
         tripcolor(tri, z)
         tripcolor(tri, x, y, z)
 
-        tri can be evaluated by tri = delaunay(x, y) beforehand
+        tri is an integer triangle-index array of shape (ntri, 3), or an
+        equivalent list. If omitted, connectivity is generated automatically.
+
+        In tripcolor(tri, z), z is a 2D array of color values on a regular
+        grid. Columns give x coordinates 0 through z.shape[1]-1 and rows give
+        y coordinates 0 through z.shape[0]-1. Vertex indices follow z.ravel()
+        in row-by-row order; tri contains indices, not coordinates.
+        The same implicit grid is used by tripcolor(z).
+
+        For example, two triangles covering a 2-by-2 grid:
+            import numpy as np
+            z = np.array([[0., 1.], [2., 3.]])
+            tri = np.array([[0, 1, 2], [1, 3, 2]])
+            tripcolor(tri, z)
+        Vertices 0, 1, 2, 3 have (x, y) coordinates (0, 0), (1, 0),
+        (0, 1), (1, 1), respectively. z supplies colors, not heights.
+        With shading='flat' (default), vertex values are averaged per triangle;
+        shading='gouraud' interpolates colors between vertices.
+
+        For irregular vertex positions or a 1D array of vertex values, supply
+        coordinates explicitly with tripcolor(tri, x, y, z).
+        For a Matplotlib Triangulation object named triangulation:
+            tri = triangulation.triangles
+            tripcolor(tri, triangulation.x, triangulation.y, z)
+        z must follow the same vertex order as triangulation.x and .y.
+
+        To exclude masked triangles, use triangulation.get_masked_triangles()
+        instead of triangulation.triangles. Pass the array, not the object.
     ''',
     'triplot': '''
-        triplot : plot triangles
+        Draw the edges of a triangular mesh.
 
-        triplot(x, y)
-        triplot(x, y, mask = mask, ...)
-        triplot(tri, x, y)
+        triplot(x, y, **kargs)
+        triplot(tri, x, y, **kargs)
+
+        x and y give the vertex coordinates in matching order. tri is an
+        integer triangle-index array of shape (ntri, 3). Each row contains
+        the zero-based indices of three vertices; tri contains indices,
+        not coordinates. If omitted, connectivity is generated automatically.
+
+        For example, two triangles covering a square:
+            import numpy as np
+            x = np.array([0., 1., 0., 1.])
+            y = np.array([0., 0., 1., 1.])
+            tri = np.array([[0, 1, 2], [1, 3, 2]])
+            triplot(tri, x, y)
+
+        mask is an optional Boolean array with one entry per triangle;
+        True excludes that triangle:
+            triplot(tri, x, y, mask=np.array([False, True]))
+        No z values are needed: this command draws mesh edges.
+
+        For a Matplotlib Triangulation object named triangulation, pass its
+        arrays rather than the object:
+            tri = triangulation.triangles
+            triplot(tri, triangulation.x, triangulation.y)
+ 
+        To exclude masked triangles, use triangulation.get_masked_triangles()
+        instead of triangulation.triangles, or pass mask=triangulation.mask.
     ''',
     'trisurf': '''
-        triangle surface plot
-        trisurf(z, **kargs):
-        trisurf(x, y, z, **kargs):
-        trisurf(tri, x, y, z, **kargs):
-        trisurf(tri, z, **kargs):
+        Draw a triangular surface on 3D axes (enable with threed('on')).
+
+        trisurf(z, **kargs)
+        trisurf(x, y, z, **kargs)
+        trisurf(tri, x, y, z, **kargs)
+        trisurf(tri, z, **kargs)
+
+        tri is an integer triangle-index array of shape (ntri, 3), or an
+        equivalent list. Its entries index the flattened x, y, and z arrays.
+        If tri is omitted, connectivity is generated automatically.
+        In trisurf(tri, z), z is a 2D array of heights on a regular grid.
+        Columns give x coordinates 0 through z.shape[1]-1 and rows give
+        y coordinates 0 through z.shape[0]-1. Vertex indices follow z.ravel()
+        in row-by-row order; tri contains indices, not coordinates.
+        The same implicit grid is used by trisurf(z).
+
+        For example, two triangles covering a 2-by-2 grid:
+            import numpy as np
+            z = np.array([[0., 1.], [2., 3.]])
+            tri = np.array([[0, 1, 2], [1, 3, 2]])
+            threed('on')
+            trisurf(tri, z)
+        The vertices (x, y, z) are numbered:
+            0: (0, 0, 0)    1: (1, 0, 1)
+            2: (0, 1, 2)    3: (1, 1, 3)
+
+        For irregular vertex positions or a 1D array of heights, supply
+        coordinates explicitly with trisurf(tri, x, y, z).
+
+        For a Matplotlib Triangulation object named triangulation, pass its
+        arrays rather than the object:
+            tri = triangulation.triangles
+            trisurf(tri, triangulation.x, triangulation.y, z)
+        z must follow the same vertex order as triangulation.x and .y.
+
+        To exclude masked triangles, use:
+            tri = triangulation.get_masked_triangles()
     ''',
     'twinx': '''
         twinx

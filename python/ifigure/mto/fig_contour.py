@@ -32,6 +32,7 @@ from ifigure.utils.cbook import isiterable, isndarray, isdynamic, issequence, is
 
 import ifigure
 import ifigure.events
+from ifigure._private.client_execution import remote_errors
 from ifigure.mto.fig_obj import FigObj, mask_negative
 from ifigure.mto.axis_user import XUser, YUser, ZUser, CUser
 from ifigure.widgets.canvas.file_structure import *
@@ -334,6 +335,8 @@ class FigContour(FigObj, XUser, YUser, CUser, ZUser):
                else:
                     self._clabels = []
         except Exception:
+            if remote_errors.get():
+                raise
             logging.exception(
                 "FigContour:generate_artist : artist generation failed")
 

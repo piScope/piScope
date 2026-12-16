@@ -25,6 +25,7 @@
 #              04    ver.0.2 large rewrite to unifiy interface
 
 from ifigure.mto.fig_obj import FigObj, mask_negative
+from ifigure._private.client_execution import remote_errors
 from ifigure.mto.axis_user import XUser, YUser, ZUser
 from ifigure.widgets.canvas.file_structure import *
 import ifigure
@@ -239,6 +240,8 @@ class FigFill(FigObj, XUser, YUser, ZUser):
                 kywds["where"] = where
                 self._artists = [container.fill_betweenx(y, x, **kywds)]
         except:
+            if remote_errors.get():
+                raise
             dprint1('Failed to generate artilst')
             import traceback
             print(traceback.format_exc())

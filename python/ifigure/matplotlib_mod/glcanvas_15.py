@@ -472,18 +472,18 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         return list(a)[0], list(b)[0], list(c)[0], d, clip1, clip2
 
-    def OnPaint(self, event):
-        # print  self._do_draw_mpl_artists
-        #dc = wx.PaintDC(self)
-
+    def ensure_initialized(self):
+        """
+        Initialize GL even when a minimized parent has not received a paint event.
+        """
         self.SetCurrent(MyGLCanvas.context)
-
-#        fbo = glGenRenderbuffers(1)
         if not self.init:
             self.InitGL()
             self.init = True
+
+    def OnPaint(self, event):
+        self.ensure_initialized()
         event.Skip()
-        # self.OnDraw()
 
     def OnSize(self, event):
         if MyGLCanvas.offscreen and self.GetSize()[0] > 2:

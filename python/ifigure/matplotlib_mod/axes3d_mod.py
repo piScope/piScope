@@ -1586,8 +1586,8 @@ class Axes3DMod(Axes3D):
             gl_len = len(gl_obj)
             if gl_len > 0:
                 glcanvas = get_glcanvas()
-                if (glcanvas is not None and
-                        glcanvas.init):
+                if glcanvas is not None:
+                    glcanvas.ensure_initialized()
 
                     params = self._lighting.copy()
                     del params["clip_limit1"]

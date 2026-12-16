@@ -1,6 +1,7 @@
 import traceback
 import numpy
 import ifigure
+from ifigure._private.client_execution import remote_errors
 from ifigure.mto.fig_image import FigImage
 import matplotlib.mlab as mlab
 from ifigure.utils.args_parser import ArgsParser
@@ -127,6 +128,8 @@ class FigSpec(FigImage):
                                     sides=sides,
                                     scale_by_freq=None)
         except:
+            if remote_errors.get():
+                raise
             traceback.print_exc()
             self.setp("x", None)
             self.setp("y", None)

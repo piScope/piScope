@@ -6,6 +6,7 @@ import ifigure.utils.cbook as cbook
 from ifigure.mto.axis_user import XUser, YUser, ZUser, CUser
 from ifigure.mto.fig_obj import FigObj, mask_negative
 import ifigure.events
+from ifigure._private.client_execution import remote_errors
 import ifigure
 import weakref
 import wx
@@ -226,6 +227,8 @@ class FigQuiver(FigObj, XUser, YUser, CUser):
             for a in self.get_mappable():
                 cax.set_crangeparam_to_artist(a)
         except Exception:
+            if remote_errors.get():
+                raise
             logging.exception(
                 "FigQuiver:generate_artist : artist generation failed")
 
@@ -688,6 +691,8 @@ class FigQuiver3D(FigQuiver, ZUser):
             for a in self.get_mappable():
                 cax.set_crangeparam_to_artist(a)
         except Exception:
+            if remote_errors.get():
+                raise
             logging.exception(
                 "FigQuiver3D:generate_artist : artist generation failed")
 
