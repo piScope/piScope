@@ -91,6 +91,7 @@ def redirect_to_aviewer(func):
         ret = m(*args, **kargs)
         aviewer.Raise()
         return ret
+    checker._client_forward = 'normal'
     return checker
 
 
@@ -108,6 +109,7 @@ def redirect_to_aviewer_3D(func):
         ret = m(*args, **kargs)
         aviewer.Raise()
         return ret
+    checker._client_forward = '3d'
     return checker
 
 
@@ -130,6 +132,7 @@ def redirect_to_aviewer_hold(func):
         ret = m(*args, **kargs)
         aviewer.Raise()
         return ret
+    checker._client_forward = 'hold'
     return checker
 
 

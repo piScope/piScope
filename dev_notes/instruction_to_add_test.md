@@ -1,16 +1,38 @@
-# Instructions For Adding Plot Command Tests
+# Instructions For Adding Tests
 
-Use this document when adding or updating plotting tests in this repository.
+Use this document when adding or updating tests in this repository.
+
+## Suite Layout
+
+- `tests/`: existing plotting and export regression suite. Keep its aggregate
+  quick tests and numbered per-command modules here, including PDF export tests.
+- `tests/units/`: focused tests that need no GUI or running piScope application,
+  including isolated LLM/noapp client logic.
+- `tests/integration/`: LLM/noapp tests that require a running piScope application
+  or exercise client/server interaction, shell execution, and application lifetime.
+
+In `units` and `integration`, use descriptive `test_<topic>.py` filenames, such
+as `test_client_session.py`, `test_targeting.py`, or `test_recorded_execution.py`.
+The numbered `zNN` and `zzNN` naming convention applies only to plotting modules.
+Select either directory directly with `python -m pytest tests/units` or
+`python -m pytest tests/integration`.
+
+Integration tests must use test-owned applications and clean them up afterward.
+Keep unit helpers independent of GUI-dependent plotting support. Reuse shared
+support where applicable; put directory-specific fixtures in that directory's
+`conftest.py` when needed.
 
 ## Test Modes
 
-- Default `pytest` run executes the full plotting suite.
-- `pytest --quick` runs only quick-marked tests.
+- Default `pytest` run discovers all suites recursively under `tests`.
+- `pytest --quick` runs only quick-marked plotting tests. Unit and integration
+  tests are selected by directory and should not use the plotting `quick` or
+  `full` markers; they are skipped by `--quick`.
 - `pytest --compare-png` runs the full suite, cleans `tests/generated_images`,
   generates a side-by-side PNG comparison HTML report, and tries to open it in
   the system default browser.
 
-## File Roles
+## Plotting File Roles
 
 - `tests/test_plot_commands.py`
 
@@ -39,6 +61,10 @@ The `zNN` and `zzNN` prefixes keep dedicated command tests ordered after
 `test_plot_commands.py`.
 
 ## Shared Test Support
+
+`tests/conftest.py` provides `run_isolated_python` for fresh-interpreter checks
+with checkout imports, disposable configuration, and a process timeout.
+It uses POSIX process groups for timeout cleanup; Windows is not covered.
 
 Shared helpers live in `tests/test_utils.py`.
 

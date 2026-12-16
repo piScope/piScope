@@ -37,7 +37,6 @@ from ifigure._private.client_process import process_identity
 from ifigure.utils.cbook import pick_unused_port
 
 
-_PROXY_MARKER = '__ifigure_proxy__'
 _APPLICATION_ID = uuid.uuid4().hex
 
 
@@ -120,75 +119,6 @@ class Server(object):
 
     records = []
 
-    def _find_viewer_by_path(self, book_path):
-        if book_path in (None, ''):
-            return None
-
-        app = wx.GetApp().TopWindow
-        for viewer in app.viewers:
-            try:
-                if viewer.book.get_full_path() == book_path:
-                    return viewer
-            except Exception:
-                continue
-        return None
-
-    def _find_object_by_path(self, object_path):
-        if object_path in (None, ''):
-            return None
-
-        app = wx.GetApp().TopWindow
-        proj = getattr(app, 'proj', None)
-        if proj is None:
-            return None
-
-        try:
-            return proj.find_by_full_path(object_path)
-        except Exception:
-            return None
-
-    def _get_book_path(self, obj):
-        try:
-            return obj.get_root_parent().get_full_path()
-        except Exception:
-            return None
-
-    def _proxy_value(self, value):
-        book = getattr(value, 'book', None)
-        if book is not None and hasattr(book, 'get_full_path'):
-            try:
-                return {_PROXY_MARKER: book.get_full_path()}
-            except Exception:
-                pass
-        if hasattr(value, 'get_full_path'):
-            try:
-                return {_PROXY_MARKER: value.get_full_path()}
-            except Exception:
-                pass
-        if isinstance(value, list):
-            return [self._proxy_value(v) for v in value]
-        if isinstance(value, tuple):
-            return tuple(self._proxy_value(v) for v in value)
-        if isinstance(value, dict):
-            return {k: self._proxy_value(v) for k, v in value.items()}
-        return value
-
-    def _resolve_value(self, value):
-        object_path = (value.get(_PROXY_MARKER) if isinstance(value, dict) and
-                       len(value) == 1 else None)
-        if object_path is not None:
-            obj = self._find_object_by_path(object_path)
-            if obj is not None:
-                return obj
-            raise RuntimeError('The referenced plotting object no longer exists')
-        if isinstance(value, list):
-            return [self._resolve_value(v) for v in value]
-        if isinstance(value, tuple):
-            return tuple(self._resolve_value(v) for v in value)
-        if isinstance(value, dict):
-            return {k: self._resolve_value(v) for k, v in value.items()}
-        return value
-
     def start(self, host=None):
         on, server, HOST, PORT = self.info()
         if server is not None:
@@ -241,12 +171,14 @@ class Server(object):
 
     def process(self, command):
         import ifigure.interactive
+        from ifigure._private.client_target import Targets, dispatch
 
         Server.records.append(command)
 
         logging.basicConfig(level=logging.DEBUG)
         ctype = command[0]
         shell = wx.GetApp().TopWindow.shell
+        targets = Targets(wx.GetApp().TopWindow, _APPLICATION_ID)
 
         if ctype == 's':
             app = wx.GetApp().TopWindow
@@ -265,42 +197,26 @@ class Server(object):
             shell.execute_text(command[1])
             ret = 'ok'
 
-        elif ctype in ('f', 'g'):
-            c = command[1]
-            args = command[2]
-            kargs = dict(command[3])
-            object_path = kargs.pop('_object_path', None)
-            book_path = kargs.pop('_viewer_path', None)
-            return_proxy = kargs.pop('_return_proxy', False)
-            obj = self._find_object_by_path(object_path)
-            if object_path is not None and obj is None:
-                raise RuntimeError('The referenced plotting object no longer exists')
-            viewer = self._find_viewer_by_path(book_path)
-            if viewer is None and obj is not None:
-                viewer = self._find_viewer_by_path(self._get_book_path(obj))
-            app = wx.GetApp().TopWindow
-            previous_aviewer = app.aviewer if viewer is not None else None
-            args = tuple(self._resolve_value(arg) for arg in args)
-            kargs = {key: self._resolve_value(value) for key, value in kargs.items()}
-            if viewer is None and c == 'property' and len(args) > 0:
-                viewer = self._find_viewer_by_path(self._get_book_path(args[0]))
-                previous_aviewer = app.aviewer if viewer is not None else None
+        elif ctype == 'capture':
+            ret = targets.capture()
 
-            try:
-                if viewer is not None:
-                    app.aviewer = viewer
-                if c != 'property' and obj is not None and hasattr(obj, c):
-                    f = getattr(obj, c)
-                else:
-                    f = getattr(ifigure.interactive, c)
-                ret = f(*args, **kargs)
-                if ctype == 'f':
-                    ret = None
-                elif return_proxy:
-                    ret = self._proxy_value(ret)
-            finally:
-                if viewer is not None:
-                    app.aviewer = previous_aviewer
+        elif ctype == 'open':
+            ret = targets.open(command[1])
+
+        elif ctype in ('f', 'g'):
+            kwargs = dict(command[3])
+            session_call = '_targeting' in kwargs
+            mode = kwargs.pop('_targeting', 'gui')
+            state = kwargs.pop('_target_state', None)
+            reference = kwargs.pop('_object_reference', None)
+            return_proxy = kwargs.pop('_return_proxy', False)
+            value, state = dispatch(targets, command[1], command[2], kwargs,
+                                    mode, state, reference)
+            ret = targets.encode(value) if return_proxy else value
+            if ctype == 'f':
+                ret = None
+            if session_call:
+                ret = dict(value=ret, state=state)
 
         elif ctype == 'h':
             ret = eval(command[1], globals(), shell.lvar)

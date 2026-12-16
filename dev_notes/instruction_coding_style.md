@@ -70,6 +70,9 @@ This guide reflects the stable pre-2026-08-19 style in piScope and Petra-M.
 - Follow the existing split between the shallow aggregate plotting test and the per-command `test_zNN_*.py` modules.
 - Reuse shared helpers from `tests/test_utils.py`.
 - Keep quick tests shallow and full tests command-specific.
+- Put GUI-independent unit tests in `tests/units/` and LLM/noapp application
+  integration tests in `tests/integration/`, using `test_<topic>.py` names.
+- Follow `dev_notes/instruction_to_add_test.md` for the complete suite layout.
 
 ## Do Not Introduce By Default
 

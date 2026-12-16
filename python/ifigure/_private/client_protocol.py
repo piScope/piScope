@@ -5,11 +5,12 @@ Wire messages shared by the external client and piScope's socket server.
 import binascii
 import pickle
 import socket
+import threading
 import traceback
 
 
 PROTOCOL = 'piscope'
-VERSION = 1
+VERSION = 2
 CONNECT_TIMEOUT = 2.0
 
 
@@ -71,7 +72,36 @@ def encode_reply(response, command):
                             command=command))
 
 
-def exchange(host, port, command, application_id=None, timeout=None):
+class PendingRequest:
+    """
+    Allow local cancellation of a background request's socket wait.
+    """
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._socket = None
+        self._cancelled = False
+
+    def attach(self, sock):
+        with self._lock:
+            if self._cancelled:
+                raise ConnectionAbortedError('Request cancelled')
+            self._socket = sock
+
+    def detach(self):
+        with self._lock:
+            self._socket = None
+
+    def cancel(self):
+        with self._lock:
+            self._cancelled = True
+            if self._socket is not None:
+                try:
+                    self._socket.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+
+def exchange(host, port, command, application_id=None, timeout=None, pending=None):
     """
     Send once, closing both socket references even when waiting is interrupted.
     """
@@ -81,6 +111,8 @@ def exchange(host, port, command, application_id=None, timeout=None):
     with socket.create_connection((host, port), timeout=CONNECT_TIMEOUT) as sock:
         sock.settimeout(timeout)
         try:
+            if pending is not None:
+                pending.attach(sock)
             sock.sendall(data)
             with sock.makefile('rb') as stream:
                 response_data = stream.readline()
@@ -90,6 +122,9 @@ def exchange(host, port, command, application_id=None, timeout=None):
             raise OutcomeUnknown(
                 'The request may have executed; its reply was lost. '
                 'No retry was submitted.') from error
+        finally:
+            if pending is not None:
+                pending.detach()
     try:
         response = decode(response_data)
     except Exception as error:

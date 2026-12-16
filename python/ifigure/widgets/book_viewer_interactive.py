@@ -144,11 +144,17 @@ def pop_metadata(kargs):
 def allow_interactive_call(method):
     @wraps(method)
     def method2(self, *args, **kargs):
+        context = kargs.pop('_client_context', None)
+        if context is not None:
+            context.prepare(self)
         metadata = pop_metadata(kargs)
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
         hold, kargs = ProcessKeywords(kargs, 'hold', value=self._interactive_hold)
         autonext, kargs = ProcessKeywords(kargs, 'autonext', value=True)
+
+        if context is not None:
+            autonext = False
 
         f_page = self.get_page()
         if f_page is None:
@@ -171,6 +177,8 @@ def allow_interactive_call(method):
         else:
             obj = ret
         self.canvas.hold_once(False)
+        if context is not None:
+            context.prepare(self)
         obj = self.add_interative(obj)
         if metadata is not None:
             obj.setvar('metadata', OrderedDict(metadata))
@@ -184,17 +192,24 @@ def allow_interactive_call(method):
 
     _update_docs(method, method2)
 
+    method2._client_context = True
     return method2
 
 
 def allow_interactive_call_autonext_false(method):
     @wraps(method)
     def method2(self, *args, **kargs):
+        context = kargs.pop('_client_context', None)
+        if context is not None:
+            context.prepare(self)
 
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
         hold, kargs = ProcessKeywords(kargs, 'hold', value=self._interactive_hold)
         autonext, kargs = ProcessKeywords(kargs, 'autonext', value=False)
+
+        if context is not None:
+            autonext = False
 
         f_page = self.get_page()
         if f_page is None:
@@ -218,6 +233,8 @@ def allow_interactive_call_autonext_false(method):
             obj = ret
 
         self.canvas.hold_once(False)
+        if context is not None:
+            context.prepare(self)
         obj = self.add_interative(obj)
 
         if update:
@@ -229,12 +246,16 @@ def allow_interactive_call_autonext_false(method):
 
     _update_docs(method, method2)
 
+    method2._client_context = True
     return method2
 
 
 def allow_interactive_call_page(method):
     @wraps(method)
     def method2(self, *args, **kargs):
+        context = kargs.pop('_client_context', None)
+        if context is not None:
+            context.prepare(self)
 
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
@@ -254,6 +275,9 @@ def allow_interactive_call_page(method):
             self.addpage()
         f_page = self.get_page()
 
+        if context is not None:
+            context.prepare(self)
+            f_page = self.get_page()
         obj = self.add_interative(obj, parent=f_page)
         if update:
             ifigure.events.SendChangedEvent(
@@ -264,12 +288,16 @@ def allow_interactive_call_page(method):
 
     _update_docs(method, method2)
 
+    method2._client_context = True
     return method2
 
 
 def allow_interactive_call2(method):
     @wraps(method)
     def method2(self, *args, **kargs):
+        context = kargs.pop('_client_context', None)
+        if context is not None:
+            context.prepare(self)
         from ifigure.utils.cbook import ProcessKeywords
         update, kargs = ProcessKeywords(
             kargs, 'update', value=self._interactive_update)
@@ -285,6 +313,7 @@ def allow_interactive_call2(method):
 
     _update_docs(method, method2)
 
+    method2._client_context = True
     return method2
 
 
@@ -302,6 +331,9 @@ def share_doc_string_simple(method):
 def share_doc_string(method):
     @wraps(method)
     def method2(self, *args, **kargs):
+        context = kargs.pop('_client_context', None)
+        if context is not None:
+            context.prepare(self)
         update, kargs = ProcessKeywords(kargs, 'update',
                                         value=self._interactive_update)
         hold, kargs = ProcessKeywords(kargs, 'hold', value=True)
@@ -310,6 +342,7 @@ def share_doc_string(method):
 
     _update_docs(method, method2)
 
+    method2._client_context = True
     return method2
 
 

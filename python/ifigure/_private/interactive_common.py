@@ -730,7 +730,7 @@ except:
 
 
 NOAPP_API = [
-    'check_connection', 'connect', 'detach', 'execute',  'launch', 'shutdown'
+    'aviewer', 'check_connection', 'connect', 'detach', 'execute', 'launch', 'shutdown'
 ]
 
 COMMON_API = [

@@ -40,7 +40,7 @@ def _wire_value(value, session):
         value.session._check_selected()
         if value.session is not session:
             raise RuntimeError('The plotting handle belongs to another session')
-        return {_PROXY_MARKER: value.object_path}
+        return {_PROXY_MARKER: value._reference}
     if isinstance(value, dict):
         return {key: _wire_value(item, session) for key, item in value.items()}
     if isinstance(value, tuple):
@@ -51,8 +51,9 @@ def _wire_value(value, session):
 
 
 class FigureProxy:
-    def __init__(self, object_path, session):
-        self.object_path = object_path
+    def __init__(self, reference, session):
+        self._reference = reference
+        self.object_path = reference['path']
         self.session = session
 
     def __repr__(self):
@@ -63,7 +64,7 @@ class FigureProxy:
             raise AttributeError(name)
 
         def method(*args, **kargs):
-            return self.session._command(name, args, kargs, object_path=self.object_path)
+            return self.session._command(name, args, kargs, reference=self._reference)
         return method
 
     def ax_getaxes(self, ipage=None, iaxes=None):
@@ -71,6 +72,31 @@ class FigureProxy:
 
     def ax_getpage(self, ipage=None):
         return self.get_page(ipage=ipage)
+
+
+class TargetCapture:
+    """
+    Receive the GUI target without holding up connection or process control.
+    """
+    def __init__(self, session):
+        self.pending = protocol.PendingRequest()
+        self.done = threading.Event()
+        self.result = None
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._receive,
+            args=(session.host, session.port, session.application_id), daemon=True)
+        self.thread.start()
+
+    def _receive(self, host, port, application_id):
+        try:
+            self.result = protocol.exchange(host, port, ('capture',),
+                                            application_id=application_id,
+                                            pending=self.pending)
+        except Exception as error:
+            self.error = error
+        finally:
+            self.done.set()
 
 
 class Session:
@@ -85,6 +111,36 @@ class Session:
         self._valid = True
         self._receiver = None
         self.execution_timeout = None
+        self._targeting = None
+        self._target_state = None
+        self._capture = None
+
+    @property
+    def targeting(self):
+        return self._targeting
+
+    def _set_targeting(self, targeting):
+        if targeting is None or targeting == self._targeting:
+            return
+        _validate_targeting(targeting)
+        if self._capture is not None:
+            self._capture.pending.cancel()
+        self._capture = None
+        self._target_state = None
+        self._targeting = targeting
+        if targeting == 'fixed':
+            self._capture = TargetCapture(self)
+
+    def _finish_capture(self):
+        capture = self._capture
+        if capture is not None:
+            if not capture.done.wait(self.execution_timeout):
+                raise TimeoutError('Waiting for initial piScope target capture')
+            self._check_selected()
+            if capture.error is not None:
+                raise capture.error
+            self._target_state = capture.result
+            self._capture = None
 
     def _check_selected(self):
         if not self._valid or _selected_session is not self:
@@ -96,15 +152,41 @@ class Session:
                                  application_id=self.application_id,
                                  timeout=self.execution_timeout)
 
-    def _command(self, name, args, kargs, object_path=None):
+    def _command(self, name, args, kargs, reference=None):
         self._check_selected()
+        self._finish_capture()
         kargs = _wire_value(dict(kargs), self)
         args = _wire_value(args, self)
         kargs['_return_proxy'] = True
-        if object_path is not None:
-            kargs['_object_path'] = object_path
+        kargs['_targeting'] = self.targeting
+        kargs['_target_state'] = self._target_state
+        if reference is not None:
+            kargs['_object_reference'] = reference
         result = self._request(('g', name, args, kargs))
-        return _unwrap_proxy(result, self)
+        self._target_state = result['state']
+        return _unwrap_proxy(result['value'], self)
+
+    def figures(self):
+        """
+        Return existing project-root book numbers, including closed books.
+        """
+        return self._command('figures', (), {})
+
+    def get_figure(self, number):
+        """
+        Open an existing numbered book without creating one or selecting a default.
+        """
+        return self._command('get_figure', (number,), {})
+
+    def open(self, filename):
+        """
+        Replace an unmodified project and invalidate its old plotting handles.
+        """
+        filename = os.path.abspath(os.path.expanduser(os.fspath(filename)))
+        self._finish_capture()
+        state = self._request(('open', filename))
+        if state is not None:
+            self._target_state = state
 
     def is_alive(self):
         """
@@ -131,6 +213,9 @@ class Session:
         global _selected_session
         if not self._valid:
             return
+        if self._capture is not None:
+            self._capture.pending.cancel()
+            self._capture = None
         if self._receiver is not None:
             try:
                 protocol.exchange(self.host, self.port, ('u', self._receiver.token),
@@ -190,12 +275,18 @@ def _probe(host, port):
     return protocol.exchange(host, port, ('c',), timeout=protocol.CONNECT_TIMEOUT)
 
 
-def _select(host, port, info, process=None):
+def _validate_targeting(targeting):
+    if targeting not in (None, 'gui', 'fixed'):
+        raise ValueError("targeting must be 'gui' or 'fixed'")
+
+
+def _select(host, port, info, process=None, targeting=None):
     global _selected_session, _ever_selected, _keep_session
     if not info['ready']:
         raise RuntimeError('piScope has not finished starting')
     previous = _selected_session
     if previous is not None and previous.application_id == info['application_id']:
+        previous._set_targeting(targeting)
         return previous
     session = Session(host, port, info, process=process)
     try:
@@ -217,13 +308,15 @@ def _select(host, port, info, process=None):
         session._receiver.activate()
     if _keep_session is None:
         _keep_session = not is_interactive()
+    session._set_targeting(targeting or ('gui' if is_interactive() else 'fixed'))
     return session
 
 
-def launch(filename=None, *, exe=None):
+def launch(filename=None, *, exe=None, targeting=None):
     """
     Start a local piScope application and select an owned session.
     """
+    _validate_targeting(targeting)
     command = [sys.executable if exe is None else exe, '-m', 'ifigure', '-s', '-q', '-n']
     if filename is not None:
         filename = os.path.abspath(os.path.expanduser(os.fspath(filename)))
@@ -250,7 +343,8 @@ def launch(filename=None, *, exe=None):
                         if info['ready']:
                             if info['pid'] != process.pid:
                                 raise protocol.ProtocolError('Unexpected launch process identity')
-                            return _select(host, port, info, process=process)
+                            return _select(host, port, info, process=process,
+                                           targeting=targeting)
                     time.sleep(0.05)
                 raise TimeoutError('piScope did not become ready within 30 seconds')
             except BaseException:
@@ -259,13 +353,14 @@ def launch(filename=None, *, exe=None):
                 raise
 
 
-def connect(port, host='localhost'):
+def connect(port, host='localhost', *, targeting=None):
     """
     Select an existing local piScope application without taking ownership.
     """
+    _validate_targeting(targeting)
     if host not in ('localhost', '127.0.0.1', '::1'):
         raise ValueError('Client sessions currently support local piScope applications only')
-    return _select(host, port, _probe(host, port))
+    return _select(host, port, _probe(host, port), targeting=targeting)
 
 
 def _ensure_connection():
@@ -300,6 +395,10 @@ def figure(*args, **kargs):
     if 'keep_session' in kargs:
         _keep_session = bool(kargs.pop('keep_session'))
     return _send_message('figure', *args, **kargs)
+
+
+def aviewer(*args):
+    return _send_message('aviewer', *args)
 
 
 def quit(force=False):

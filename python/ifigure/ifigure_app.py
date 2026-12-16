@@ -157,6 +157,7 @@ class ifigure_app(BookViewerFrame):
 
         ifigure._noapp = False
         self._remote_closing = False
+        self._client_project_generation = 0
 
         self.windowlist = WindowList()
         self.appearanceconfig = AppearanceConfig()
@@ -1741,6 +1742,7 @@ class ifigure_app(BookViewerFrame):
             self.shell.write(txt)
 
     def _set_proj(self, proj):
+        self._client_project_generation += 1
         self.proj = proj
         if self.proj is not None:
             self.proj.set_app(self)
