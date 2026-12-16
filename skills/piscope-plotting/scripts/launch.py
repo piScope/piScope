@@ -13,8 +13,8 @@ def main() -> None:
 
     from ifigure.interactive import launch
 
-    port, process_id = launch(exe=args.exe)
-    print(port, process_id, flush=True)
+    session = launch(exe=args.exe)
+    print(session.port, session.pid, flush=True)
 
     import sys
     sys.stdout.flush()

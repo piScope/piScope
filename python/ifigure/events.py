@@ -430,10 +430,11 @@ def SendInteractiveAxesSelection(td, w=None, callback=None, figaxes=None, handle
     SendSimpleTDEvent(evt, td=td, w=w, handler=handler)
 
 
-def SendRemoteCommandEvent(td, command=''):
+def SendRemoteCommandEvent(app, command='', responses=None):
     evt = TreeDictEvent(RemoteCommand, wx.ID_ANY)
     evt.command = command
-    SendSimpleTDEvent(evt, td=td)
+    evt.responses = responses
+    wx.PostEvent(app, evt)
 
 
 def SendUndoEvent(td, w=None, name=''):

@@ -119,8 +119,8 @@ def _build_2d_cases():
         ('figtext', lambda vv: vv.figtext(0.5, 0.5, 'txt')),
         ('legend', lambda vv: (vv.plot(x, y), vv.legend('sig'))),
         ('fill', lambda vv: vv.fill(x, y)),
-        ('fill_between', lambda vv: vv.fill_between(x, y, y2)),
-        ('fill_betweenx', lambda vv: vv.fill_betweenx(x, y, y2)),
+        ('fill_between', lambda vv: vv.fill_between(x, y, y2=y2)),
+        ('fill_betweenx', lambda vv: vv.fill_betweenx(x, y, x2=y2)),
         ('timetrace', lambda vv: vv.timetrace(x, y)),
     ]
 

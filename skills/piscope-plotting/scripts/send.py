@@ -17,8 +17,11 @@ def main() -> None:
 
     from ifigure.interactive import connect, execute
 
-    connect(args.port, args.host)
-    result = execute(args.command)
+    session = connect(args.port, args.host)
+    try:
+        result = execute(args.command)
+    finally:
+        session.disconnect()
 
     if result is not None:
         print(repr(result))

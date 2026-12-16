@@ -129,14 +129,7 @@ def _collect_png_case_specs(module):
 
 @pytest.fixture(scope='module')
 def piscope_session():
-    #try:
-    #    interactive.launch()
-    #except Exception as exc:
-    #    pytest.skip('piScope session could not be launched: {}'.format(exc))
-
+    session = interactive.launch()
     yield
-
-    try:
-        interactive.shutdown()
-    except Exception:
-        pass
+    if session._valid:
+        session.kill()

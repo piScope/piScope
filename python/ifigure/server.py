@@ -21,68 +21,102 @@
 '''
 
 
-import subprocess
-import shlex
-import time
+import logging
 import os
+import queue
+import socket
+import socketserver
 import sys
 import threading
-import socket
-import threading
-import socketserver
+import uuid
+
 import wx
 import ifigure.events
-import binascii
-import logging
-import time
-import socket
-import subprocess
-import sys
-import shlex
+from ifigure._private import client_protocol as protocol
+from ifigure._private.client_process import process_identity
 from ifigure.utils.cbook import pick_unused_port
-import pickle
 
 
 _PROXY_MARKER = '__ifigure_proxy__'
+_APPLICATION_ID = uuid.uuid4().hex
+
 
 class ThreadedTCPRequestHandler(socketserver.BaseRequestHandler):
     def handle(self):
-        import __main__
-        while not __main__.process_server_request:
-            time.sleep(0.3)
-        rfile = self.request.makefile('r')
-        response = rfile.readline().strip()
-        rfile.close()
-        data = pickle.loads(binascii.a2b_hex(response))
-#        data = self.request.recv(1024)
-#        data = pickle.loads(binascii.a2b_hex(data))
-        ifig_app = wx.GetApp().TopWindow
-        ifig_app.remote_lock.acquire()
-
-        wx.GetApp().TopWindow.remote_reply = ''
-        ifigure.events.SendRemoteCommandEvent(ifig_app.proj,
-                                              command=data)
+        command = None
         try:
-            data = wx.GetApp().TopWindow.server_response_queue.get(True)
-            data = binascii.b2a_hex(pickle.dumps(data))
-            self.request.sendall(data)
-        except:
-            import traceback
-            traceback.print_exc()
+            with self.request.makefile('rb') as stream:
+                data = protocol.decode(stream.readline())
+            protocol.validate(data)
+            command = data['command']
+            if command[0] == 'c':
+                result = dict(application_id=_APPLICATION_ID, pid=os.getpid(),
+                              process_identity=process_identity(os.getpid()),
+                              ready=self.server.ready.is_set() and
+                              not self.server.stopping.is_set())
+                response = protocol.reply(_APPLICATION_ID, result=result)
+            else:
+                if data['application_id'] != _APPLICATION_ID:
+                    raise protocol.ProtocolError('Stale piScope application identity')
+                if command[0] in ('r', 'u'):
+                    with self.server.receiver_lock:
+                        if command[0] == 'r':
+                            self.server.receiver = (command[1], command[2], command[3])
+                        elif (self.server.receiver is not None and
+                              self.server.receiver[2] == command[1]):
+                            self.server.receiver = None
+                    response = protocol.reply(_APPLICATION_ID)
+                else:
+                    response = self.dispatch(command)
+        except Exception as error:
+            response = protocol.reply(_APPLICATION_ID, error=error, command=command)
+        try:
+            self.request.sendall(protocol.encode_reply(response, command))
+        except OSError:
+            # The caller may have interrupted waiting; never replay the command.
+            pass
+        finally:
+            if command and command[0] == 'q' and response['ok']:
+                # Reply before closing wx; a lost reply does not cancel accepted quit.
+                self.server.stopping.set()
+                wx.CallAfter(self.server.app.close_from_client)
 
-        ifig_app.remote_lock.release()
+    def dispatch(self, command):
+        with self.server.command_lock:
+            if not self.server.ready.is_set() or self.server.stopping.is_set():
+                raise RuntimeError('piScope is not ready for commands')
+            responses = queue.Queue()
+            ifigure.events.SendRemoteCommandEvent(
+                self.server.app, command=command, responses=responses)
+            # Client disconnect does not end GUI execution or release the lock.
+            while True:
+                try:
+                    response = responses.get(timeout=0.1)
+                    if command[0] == 'q' and response['ok']:
+                        self.server.stopping.set()
+                    return response
+                except queue.Empty:
+                    if self.server.stopping.is_set():
+                        raise RuntimeError('piScope closed before completing the request')
 
 
 class ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
-    pass
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs):
+        self.command_lock = threading.Lock()
+        self.ready = threading.Event()
+        self.stopping = threading.Event()
+        self.app = None
+        self.receiver_lock = threading.Lock()
+        self.receiver = None
+        super().__init__(*args, **kwargs)
 
 
 class Server(object):
     HOST = ''
     PORT = None
     server = None
-    rport = 0
-    rhost = ''
 
     records = []
 
@@ -140,11 +174,13 @@ class Server(object):
         return value
 
     def _resolve_value(self, value):
-        object_path = getattr(value, 'object_path', None)
+        object_path = (value.get(_PROXY_MARKER) if isinstance(value, dict) and
+                       len(value) == 1 else None)
         if object_path is not None:
             obj = self._find_object_by_path(object_path)
             if obj is not None:
                 return obj
+            raise RuntimeError('The referenced plotting object no longer exists')
         if isinstance(value, list):
             return [self._resolve_value(v) for v in value]
         if isinstance(value, tuple):
@@ -188,7 +224,9 @@ class Server(object):
         server = Server.server
         if server is not None:
             print('shutting donw server')
+            server.stopping.set()
             server.shutdown()
+            server.server_close()
             server = None
         else:
             print('no server is running')
@@ -210,59 +248,33 @@ class Server(object):
         ctype = command[0]
         shell = wx.GetApp().TopWindow.shell
 
-        if ctype == 'c':   # check connection
-            ret = 'ok'
+        if ctype == 's':
+            app = wx.GetApp().TopWindow
+            ret = dict(application_id=_APPLICATION_ID, pid=os.getpid(),
+                       project=app.proj.get_full_path(),
+                       filename=app.proj.getvar('filename'),
+                       modified=not app.proj.get_saved())
+
+        elif ctype == 'q':
+            app = wx.GetApp().TopWindow
+            if not command[1] and not app.proj.get_saved():
+                raise RuntimeError('Project has unsaved changes; use quit(force=True)')
+            ret = None
 
         elif ctype == 't':  # execute text
             shell.execute_text(command[1])
             ret = 'ok'
 
-        elif ctype == 'f':  # execute command
+        elif ctype in ('f', 'g'):
             c = command[1]
             args = command[2]
-            kargs = command[3]
-            object_path = kargs.pop('_object_path', None)
-            book_path = kargs.pop('_viewer_path', None)
-            obj = self._find_object_by_path(object_path)
-            viewer = self._find_viewer_by_path(book_path)
-            if viewer is None and obj is not None:
-                viewer = self._find_viewer_by_path(self._get_book_path(obj))
-            app = wx.GetApp().TopWindow
-            previous_aviewer = app.aviewer if viewer is not None else None
-            args = tuple(self._resolve_value(arg) for arg in args)
-            kargs = {key: self._resolve_value(value) for key, value in kargs.items()}
-            if viewer is None and c == 'property' and len(args) > 0:
-                viewer = self._find_viewer_by_path(self._get_book_path(args[0]))
-                previous_aviewer = app.aviewer if viewer is not None else None
-
-            try:
-                if viewer is not None:
-                    app.aviewer = viewer
-                if c != 'property' and obj is not None and hasattr(obj, c):
-                    f = getattr(obj, c)
-                else:
-                    f = getattr(ifigure.interactive, c)
-                f(*args, **kargs)
-                ret = 'ok'
-            except:
-                logging.exception(
-                    "error occured during processing remote commmand")
-                print(c)
-                print(args)
-                print(kargs)
-                ret = None
-            finally:
-                if viewer is not None:
-                    app.aviewer = previous_aviewer
-
-        elif ctype == 'g':  # execute command and return value
-            c = command[1]
-            args = command[2]
-            kargs = command[3]
+            kargs = dict(command[3])
             object_path = kargs.pop('_object_path', None)
             book_path = kargs.pop('_viewer_path', None)
             return_proxy = kargs.pop('_return_proxy', False)
             obj = self._find_object_by_path(object_path)
+            if object_path is not None and obj is None:
+                raise RuntimeError('The referenced plotting object no longer exists')
             viewer = self._find_viewer_by_path(book_path)
             if viewer is None and obj is not None:
                 viewer = self._find_viewer_by_path(self._get_book_path(obj))
@@ -282,82 +294,40 @@ class Server(object):
                 else:
                     f = getattr(ifigure.interactive, c)
                 ret = f(*args, **kargs)
-                if return_proxy:
+                if ctype == 'f':
+                    ret = None
+                elif return_proxy:
                     ret = self._proxy_value(ret)
-            except:
-                logging.exception(
-                    "error occured during processing remote commmand")
-                print(c)
-                print(args)
-                print(kargs)
-                ret = None
             finally:
                 if viewer is not None:
                     app.aviewer = previous_aviewer
 
-        elif ctype == 'h':  # execute text command and return value
-            c = command[1]
-            try:
-                ret = eval(c, globals(), shell.lvar)
-            except:
-                logging.exception(
-                    "error occured during processing remote commmand")
-                print(c)
-                print(args)
-                print(kargs)
-                ret = None
+        elif ctype == 'h':
+            ret = eval(command[1], globals(), shell.lvar)
 
-        elif ctype == 'd':  # detach stdin/stdout/stderr
-            Server.records.append('d is here')
-            self.detach_streams()
-            ret = 'ok'
-
-        elif ctype == 'r':  # set receiver port address
-            Server.rhost = command[1]
-            Server.rport = command[2]
-            print(('client :  ' + self.rhost + ':' + str(self.rport)))
-            ret = 'ok'
+        else:
+            raise ValueError('Unknown remote command: ' + str(ctype))
         return ret
 
     def export_data(self, data, data_type='data'):
-        if Server.rport == 0:
+        server = Server.server
+        if server is None:
             return
-        if Server.rhost == '':
+        with server.receiver_lock:
+            receiver = server.receiver
+        if receiver is None:
             return
-
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.connect((self.rhost, self.rport))
-        data = binascii.b2a_hex(pickle.dumps(
-            {'type': data_type, 'data': data}))
-        sock.sendall(data+b'\n')
-        sock.close()
+        host, port, token = receiver
+        try:
+            message = protocol.encode(dict(type=data_type, data=data, token=token))
+            with socket.create_connection((host, port), timeout=2) as sock:
+                sock.sendall(message)
+        except Exception:
+            # Export into the internal shell must survive a dead external receiver.
+            with server.receiver_lock:
+                if server.receiver == receiver:
+                    server.receiver = None
+            logging.exception('piScope external receiver delivery failed')
 
     def export_message(self, data):
         self.export_data(data, data_type='msg')
-
-    def detach_streams(self):
-        Server.records.append("detatching !!!!!!!!!!!")
-        # Open the null device
-        devnull = os.open(os.devnull, os.O_RDWR)
-        Server.records.append("detatching !!!!!!!!!!!")
-
-        # Duplicate devnull file descriptor onto 0 (stdin), 1 (stdout), 2 (stderr)
-        os.dup2(devnull, 0)
-        os.dup2(devnull, 1)
-        os.dup2(devnull, 2)
-        Server.records.append("detatching !!!!!!!!!!!")
-
-        # Close the original descriptor copy
-        if devnull > 2:
-            os.close(devnull)
-        Server.records.append("detatching !!!!!!!!!!!")
-
-
-        # Update sys objects to match the new file descriptors\
-        import sys
-        sys.stdin = open(os.devnull, 'r')
-        sys.stdout = open(os.devnull, 'w')
-        sys.stderr = open(os.devnull, 'w')
-        Server.records.append("detatching !!!!!!!!!!! done")
-        return
-        print(sys.stdion)

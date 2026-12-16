@@ -156,6 +156,7 @@ class ifigure_app(BookViewerFrame):
                  launcher_file=None):
 
         ifigure._noapp = False
+        self._remote_closing = False
 
         self.windowlist = WindowList()
         self.appearanceconfig = AppearanceConfig()
@@ -175,7 +176,6 @@ class ifigure_app(BookViewerFrame):
         self.stdfiles = (sys.stdout, sys.stderr)
         self._text_clip = ''
         self.timer = None
-        self.remote_lock = threading.Lock()
         self.viewers = [self]  # list of fig viewers
         self._aviewer = self
 
@@ -1378,14 +1378,26 @@ class ifigure_app(BookViewerFrame):
 
             fc = fc.GetParent()
 
+    def close_from_client(self):
+        """
+        Close after the server has acknowledged an accepted remote quit request.
+        """
+        self._remote_closing = True
+        self.Close()
+
     def onAppWindowClose(self, e):
 
         from ifigure.utils.mp_tarzip import local_lc
         if not local_lc.acquire(False):
-            ret = dialog.message(
-                self, 'Save job is running. Application will close after \ndata is saved.', 'Please wait', 0)
+            if not self._remote_closing:
+                dialog.message(
+                    self, 'Save job is running. Application will close after \ndata is saved.', 'Please wait', 0)
             local_lc.acquire()
         local_lc.release()
+
+        server = ifigure.server.Server.server
+        if server is not None:
+            server.stopping.set()
 
         filename = self.proj.eval("filename")
         if filename is not None:
@@ -2101,19 +2113,23 @@ class ifigure_app(BookViewerFrame):
 
     def onRemoteCommand(self, evt):
         server = ifigure.server.Server()
+        from ifigure._private import client_protocol as protocol
         try:
-           response = server.process(evt.command)
-        except BaseException:
+            if server.server is None or server.server.stopping.is_set():
+                raise RuntimeError('piScope is shutting down')
+            result = server.process(evt.command)
+            response = protocol.reply(ifigure.server._APPLICATION_ID, result=result)
+        except BaseException as error:
             import traceback
             traceback.print_exc()
-            response = 'failed'
-        self.server_response_queue.put(response)
+            response = protocol.reply(ifigure.server._APPLICATION_ID,
+                                      error=error, command=evt.command)
+        evt.responses.put(response)
 
     def use_server(self):
-        import queue
-
-        self.server_response_queue = queue.Queue()
-        return self.server_response_queue
+        server = ifigure.server.Server.server
+        server.app = self
+        server.ready.set()
 
     def find_bookviewer(self, book):
         for viewer in self.viewers:

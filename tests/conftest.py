@@ -1,5 +1,8 @@
 from pathlib import Path
+import os
+import signal
 import shutil
+import subprocess
 import sys
 import webbrowser
 
@@ -11,6 +14,31 @@ PROJECT_PYTHON = Path(__file__).resolve().parent.parent / 'python'
 PROJECT_PYTHON_STR = str(PROJECT_PYTHON)
 if PROJECT_PYTHON_STR not in sys.path:
     sys.path.insert(0, PROJECT_PYTHON_STR)
+
+
+@pytest.fixture
+def run_isolated_python(tmp_path):
+    """
+    Run a fresh interpreter with checkout imports and disposable configuration.
+    """
+    def run(source):
+        env = dict(os.environ, PYTHONPATH=PROJECT_PYTHON_STR,
+                   PISCOPERC=str(tmp_path / 'rc'), TMPDIR=str(tmp_path),
+                   PYTHONSTARTUP='')
+        with subprocess.Popen(
+                [sys.executable, '-c', source], cwd=tmp_path, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, start_new_session=True) as process:
+            try:
+                output, _ = process.communicate(timeout=45)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                output, _ = process.communicate()
+                pytest.fail('isolated interpreter timed out:\n' + output)
+            assert process.returncode == 0, output
+        return output
+
+    return run
 
 
 def pytest_addoption(parser):

@@ -1055,6 +1055,7 @@ def server(param=None, extra=None):
     server = ifigure.server.Server()
     if param == 'on':
         server.start(host=extra)
+        get_topwindow().use_server()
     elif param == 'off':
         server.stop()
     elif param is None:
