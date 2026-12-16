@@ -9,6 +9,7 @@ Runtime dispatch:
 """
 
 import importlib
+import ifigure as _ifigure
 from ifigure._private.interactive_common import (
     WXAPP_API,
     COMMON_API,
@@ -19,24 +20,10 @@ from ifigure._private.interactive_common import (
 
 
 def _in_piscope_gui_process():
-    """Prefer the GUI backend whenever a wx app is active.
-
-    A GUI application can exist before its main window is assigned to
-    ``TopWindow`` or before ``GetTopWindow()`` is available. In that case,
-    treating the app as non-GUI is incorrect and causes the wrong backend to
-    be imported at module import time.
     """
-    try:
-        wx = importlib.import_module('wx')
-    except Exception:
-        return False
-
-    try:
-        app = wx.GetApp()
-    except Exception:
-        return False
-
-    return app is not None
+    Select the internal API only after piScope starts constructing its frame.
+    """
+    return not _ifigure._noapp
 
 
 def _get_noapp_backend():

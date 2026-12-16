@@ -155,6 +155,8 @@ class ifigure_app(BookViewerFrame):
     def __init__(self, parent, title, noPyShell=False, hide=False,
                  launcher_file=None):
 
+        ifigure._noapp = False
+
         self.windowlist = WindowList()
         self.appearanceconfig = AppearanceConfig()
 
