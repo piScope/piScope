@@ -1074,7 +1074,7 @@ class BookViewerInteractive(object):
 
         # Process 'x'
         # This part is copied from matplotlib._axes.
-        from matplotlib.cbook import iterable
+        from numpy import iterable
         if isinstance(x, np.ndarray) or not iterable(x[0]):
             # TODO: support masked arrays;
             x = np.asarray(x)
@@ -1464,7 +1464,7 @@ class BookViewerInteractive(object):
         obj = FigSurface(*args, **kargs)
         return obj
 
-    @allow_interactive_call
+    ## this is an alias
     def surface(self, x, y, z, **kargs):
         return self.surf(x, y, z, **kargs)
 
