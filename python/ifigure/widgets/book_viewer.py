@@ -1721,13 +1721,10 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
                      show_page=None, duration=None, dither=None, pages='all'):
         if show_page is None:
             def show_page(args):
-                import wx
-                import time
                 k = args[0]
                 book = args[1]
                 book.show_page(k)
                 book.draw()
-                time.sleep(0.01)
 
         if dither is not None:
             import warnings
@@ -1790,12 +1787,8 @@ class BookViewerFrame(FramePlus, BookViewerInteractive):
                       show_page=None):
         if show_page is None:
             def show_page(*args):
-                import wx
-                import time
                 k = args[0]
                 self.show_page(k)
-                self.draw()
-                time.sleep(0.01)
 
         from tempfile import TemporaryDirectory
         from PyPDF2 import PdfReader, PdfWriter

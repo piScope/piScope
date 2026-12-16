@@ -92,12 +92,16 @@ v.savefig("sine_wave.pdf") # Save the plot as a PDF
 
 ### LLM sessions (experimental)
 
-To enable an LLM agent to control a persistent piScope session, copy the
-entire plotting skill into that agent's user skill directory:
+After installing the updated piScope package, install the plotting skill into
+`~/.agents/skills/piscope-plotting` to let an LLM agent control a persistent
+piScope session:
 
+```bash
+piscope-install-skill
 ```
-cp -a skills/piscope-plotting <LLM_SKILLS_DIR>/
-```
+
+To update an existing skill whose files differ, run
+`piscope-install-skill --force`. Identical files and unrelated files are preserved.
 
 The skill includes its instructions and scripts for launching piScope and
 sending commands to its server.

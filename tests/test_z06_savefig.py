@@ -115,9 +115,9 @@ assert set(Path(tempfile.gettempdir()).glob('piscope-pdf-*')) == before
     assert not path.exists()
 
 
-@pytest.mark.parametrize('wc', [1, 7])
-def test_pdf_failure_restores_render_settings(pdf_session, tmp_path, wc):
-    path = tmp_path / 'failed.pdf'
+@pytest.mark.parametrize('wc', [1, 3, 5, 7])
+def test_export_failure_restores_render_settings(pdf_session, tmp_path, wc):
+    path = tmp_path / ('failed' + {1: '.pdf', 3: '.png', 5: '.gif', 7: '.pdf'}[wc])
     _run_in_shell(_book_source(1) + f"""
 import matplotlib
 import wx
@@ -129,6 +129,8 @@ original_rc = {{key: matplotlib.rcParams[key] for key in keys}}
 settings['keep_text_as_text'] = True
 if {wc} == 7:
     failing_export = patch.object(viewer, 'save_multipdf', side_effect=OSError('test export failure'))
+elif {wc} == 5:
+    failing_export = patch.object(viewer, 'save_animgif', side_effect=OSError('test export failure'))
 else:
     failing_export = patch('ifigure.matplotlib_mod.mpl_utils.call_savefig_method',
                            side_effect=OSError('test export failure'))
@@ -139,7 +141,7 @@ try:
         except OSError as exc:
             assert str(exc) == 'test export failure'
         else:
-            raise AssertionError('PDF export failure was suppressed')
+            raise AssertionError('Export failure was suppressed')
     assert {{key: matplotlib.rcParams[key] for key in keys}} == original_rc
 finally:
     settings['keep_text_as_text'] = original_setting

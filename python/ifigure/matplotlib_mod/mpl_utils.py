@@ -34,8 +34,15 @@ def call_savefig_method(ifigure_canvas, name, *args, **kargs):
     '''
     canvas = ifigure_canvas.canvas
     figure = ifigure_canvas._figure
-    if hasattr(canvas, name):
-        m = getattr(canvas, name)
-        return m(*args, **kargs)
-    else:
-        return figure.savefig(*args, **kargs)
+    # Apply deferred model-to-artist updates before the export renderer draws.
+    figure.figobj.update_artist()
+    saving = canvas._is_saving
+    canvas._is_saving = True
+    try:
+        if hasattr(canvas, name):
+            m = getattr(canvas, name)
+            return m(*args, **kargs)
+        else:
+            return figure.savefig(*args, **kargs)
+    finally:
+        canvas._is_saving = saving

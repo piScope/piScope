@@ -15,11 +15,11 @@ def main() -> None:
     parser.add_argument("command", help="Python command to execute in piScope")
     args = parser.parse_args()
 
-    from ifigure.interactive import connect, execute
+    from ifigure.interactive import connect
 
-    session = connect(args.port, args.host)
+    session = connect(args.port, args.host, targeting='fixed')
     try:
-        result = execute(args.command)
+        result = session.execute(args.command)
     finally:
         session.disconnect()
 

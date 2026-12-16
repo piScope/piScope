@@ -10,7 +10,8 @@ Use this skill when the user wants to create, update, or save a plot in piScope.
 ## Core rules
 
 - Use piScope plotting commands, not `matplotlib.pyplot`.
-- Use persistent session, discussed below, to visualize data.
+- Reuse a persistent application and select `targeting='fixed'` for LLM work.
+  Human interactive shells can use `targeting='gui'` to follow GUI selections.
 - Use the following import to visualize data when generating a non-interactive script.
 ```python
 from ifigure.interactive import *
@@ -30,20 +31,120 @@ the environment.
 - 3D surface -> `threed('on')` then `surf(x, y, z)`
 - save figure -> `savefig(filename)`
 
-## Persistent session workflow
+## Choose a client workflow
 
-When running commands from an external Python process, keep one persistent piScope session and
-send multiple commands to it.
-Always call scripts by absolute installed path. Do not use python command itself. Use llmrun,
-in order to run the script in proper PYTHONPATH
+Reuse one running piScope application across plotting requests. The external
+Python client can be a short-lived process or a persistent interpreter.
+`llmrun` invokes Python from its environment; separate invocations start separate
+interpreters. It does not retain Python variables between invocations.
+
+- For a short command from a shell tool, use the `send.py` helper.
+- For data loading, calculations, or several plotting steps, write a client
+  script and run it with `llmrun`.
+- If a Python prompt or kernel persists across requests, keep its Session and
+  viewer handles and issue further commands in that same interpreter.
+
+### Send a command with the helper
+
+If no suitable piScope application is running, launch one once:
 
 ```bash
 llmrun /absolute/path/to/piscope-plotting/scripts/launch.py
-llmrun /absolute/path/to/piscope-plotting/scripts/send.py --port "$PORT" "plot([1,2,3])"
 ```
-The launcher returns two values. The first value is `PORT`.
-Treat the second value as `PID`.
-Use the same absolute `send.py` path repeatedly so variables persist in the same piScope shell session.
+
+The helper prints `PORT PID` and disconnects, leaving piScope running. Retain
+the port for subsequent requests. If piScope is already running with a known
+port, use that port directly. Set `PORT` to the chosen port, then send commands:
+
+```bash
+llmrun /absolute/path/to/piscope-plotting/scripts/send.py --port "$PORT" "figure(1); showpage(0); isec(0); plot([1,2,3])"
+```
+
+Use absolute paths to the installed helper scripts. Each send attaches in
+fixed mode, executes the supplied source in piScope's shell, and disconnects.
+Variables defined by that source persist in piScope's shell. Each new attachment
+initially captures the GUI target, so select figure/page/axes in each send.
+
+### Run a custom client script
+
+For example, save this as `my_plot.py`:
+
+```python
+import sys
+from ifigure.interactive import connect, figure
+
+session = connect(int(sys.argv[1]), targeting='fixed')
+try:
+    viewer = figure(1)
+    viewer.showpage(0)
+    viewer.isec(0)
+    viewer.plot([1, 2, 3], hold=False)
+finally:
+    session.disconnect()
+```
+
+Run it against the same application:
+
+```bash
+llmrun /absolute/path/to/my_plot.py "$PORT"
+```
+
+The script runs in the external client interpreter and sends plotting requests
+to piScope. Its local variables disappear when the script exits; the plots and
+application remain. `figure(1)` selects or creates book 1. To require an existing
+book instead, use `session.get_figure(1)`.
+
+### Keep a persistent Python interpreter
+
+In an existing Python prompt or kernel with piScope installed, connect once:
+
+```python
+from ifigure.interactive import *
+session = connect(PORT, targeting='fixed')
+viewer = figure(1)
+viewer.showpage(0)
+viewer.isec(0)
+```
+
+If a new application is needed, use `session = launch(targeting='fixed')`
+instead of `connect`. The Python `launch()` API returns a Session object.
+In later requests to the same interpreter, reuse the objects:
+
+```python
+with session.buffered():
+    viewer.plot([0, 1, 2], [0, 1, 0], hold=False)
+    viewer.oplot([0, 1, 2], [1, 0, 1])
+    viewer.title('Two curves')
+viewer.savefig('result.pdf', current_page=True)
+```
+
+Both client variables and the session's fixed target persist between requests.
+Call `session.disconnect()` when finished to leave piScope running. Executing
+this code as a file does not itself create a persistent interpreter.
+
+### Shared API behavior
+
+- Standalone `plot` replaces content unless hold is enabled; `oplot` overlays.
+  Viewer methods retain their existing hold default; use `hold=False` to replace.
+- `session.figures()` lists numbered books; `session.get_figure(number)` opens
+  an existing book without creating one or changing the default viewer.
+  Use `aviewer(viewer)` when standalone commands should select that viewer.
+- `session.buffered()` is fixed-mode only. Export after the block. A failing
+  command preserves its successful prefix and skips the remaining commands.
+- `session.execute(source)` runs in the shared piScope shell and raises on
+  unhandled errors. It waits for synchronous plotting, not background data jobs.
+- PDF defaults to all book pages; `current_page=True` saves the selected page.
+  GIF requires an explicit frame duration, e.g. `duration=0.5` seconds.
+- `session.disconnect()` leaves piScope running and invalidates local handles.
+  `session.quit(force=True)` closes it and discards unsaved work. `session.kill()`
+  is a local reset that also works for attached or busy applications.
+- Interpreter exit closes owned applications by default in interactive shells
+  and notebooks, but scripts retain them by default. `figure(keep_session=True)`
+  or `figure(keep_session=False)` sets the policy explicitly. Attached applications
+  remain running; notebook cell completion is not interpreter exit.
+- Ordinary plotting waits without a default execution deadline. Interrupt a
+  blocked request to regain control, then use `kill()` if necessary. A timeout
+  or lost reply does not establish whether the command ran; do not retry blindly.
 
 ## Plotting command
 

@@ -13,8 +13,9 @@ def main() -> None:
 
     from ifigure.interactive import launch
 
-    session = launch(exe=args.exe)
+    session = launch(exe=args.exe, targeting='fixed')
     print(session.port, session.pid, flush=True)
+    session.disconnect()
 
     import sys
     sys.stdout.flush()

@@ -3188,6 +3188,10 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
 
     def onDraw(self, evt):
         dprint2('draw_event')
+        # Screen overlays restore the cached screen bitmap. During file export
+        # that would overwrite the newly rendered image with stale pixels.
+        if self.canvas.is_saving():
+            return
         if self._show_cursor:
             self.draw_cursor()
         elif self._layout_mode:
@@ -3222,12 +3226,15 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
         try:
             self.canvas.draw(nogui_reprint=False)
         except BaseException:
+            from ifigure._private.client_execution import remote_errors
+            if remote_errors.get():
+                raise
             import traceback
             traceback.print_exc()
             dprint1('canvas draw failed')
-
-        self._last_update = time.time()
-        self._drawing = False
+        finally:
+            self._last_update = time.time()
+            self._drawing = False
 
         dprint2('drawing time ' + str(time.time() - t))
         if refresh_hl:
@@ -3983,7 +3990,7 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
             dprint1("send_file failed")
         os.remove(fname)
 
-    def save_pic(self, ret='', wc=None):
+    def save_pic(self, ret='', wc=None, duration=None):
         def call_convert_to_tex_style_text(value):
             for obj in self._figure.figobj.walk_tree():
                 if hasattr(obj, 'convert_to_tex_style_text'):
@@ -4036,16 +4043,21 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
                 ret = ret + '.gif'
             fname = '.'.join(ret.split('.')[:-1])
             try:
-                self.GetTopLevelParent().save_animgif(filename=fname + '.gif')
+                self.GetTopLevelParent().save_animgif(filename=fname + '.gif',
+                                                    duration=duration)
             except BaseException:
+                from ifigure._private.client_execution import remote_errors
+                if remote_errors.get():
+                    raise
                 import traceback
                 print(traceback.format_exc())
-            if (matplotlib.rcParams['text.usetex'] and
-                    not org_rc[0]):
-                call_convert_to_tex_style_text(False)
-            matplotlib.rcParams['text.usetex'] = org_rc[0]
-            matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
-            matplotlib.rcParams['font.family'] = org_rc[2]
+            finally:
+                if (matplotlib.rcParams['text.usetex'] and
+                        not org_rc[0]):
+                    call_convert_to_tex_style_text(False)
+                matplotlib.rcParams['text.usetex'] = org_rc[0]
+                matplotlib.rcParams['ps.usedistiller'] = org_rc[1]
+                matplotlib.rcParams['font.family'] = org_rc[2]
             return
         elif wc == 6:
             if ret[-4:] != '.png':
@@ -4105,7 +4117,8 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
                 call_savefig_method(self, 'print_pdf',
                                     ret + '.pdf', dpi=image_dpi)
         except BaseException:
-            if ret[-4:] == '.pdf':
+            from ifigure._private.client_execution import remote_errors
+            if ret[-4:] == '.pdf' or remote_errors.get():
                 raise
             import traceback
             print(traceback.format_exc())

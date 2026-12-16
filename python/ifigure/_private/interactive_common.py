@@ -348,9 +348,26 @@ _RAW_DOCS = {
           savedate(filename) # filename must be *.hdf
     ''',
     'savefig': '''
-        save figure as image
+        Save the selected figure to an image file.
 
-           savefig(filename)
+        savefig(filename, current_page=False, duration=None)
+
+        PDF output includes all pages of a multipage book by default.
+        Use current_page=True to save only the selected page as PDF.
+        In fixed client mode this is the client's selected page; in GUI mode
+        it follows the GUI selection. PNG, JPEG, SVG, and EPS save one page.
+
+        GIF output animates the book's pages. Pass duration in seconds per
+        frame, for example savefig('movie.gif', duration=0.5). Client GIF export
+        requires duration; GUI calls that omit it show the frame-speed dialog.
+        current_page applies to PDF output only.
+
+        Export realizes queued plotting changes even when viewer.update(False)
+        is active, without changing that update policy. Client calls wait for
+        the file to be written and raise if export fails. Export is unavailable
+        inside session.buffered(); call it after leaving the block.
+        This does not wait for unrelated background operations such as remote
+        simulation-data retrieval.
 
            filename must be one of following
               .eps

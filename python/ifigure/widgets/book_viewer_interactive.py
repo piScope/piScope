@@ -1954,7 +1954,7 @@ class BookViewerInteractive(object):
         return self
 
     @allow_interactive_call2
-    def savefig(self, filename):
+    def savefig(self, filename, current_page=False, duration=None):
         import os
         filename = os.path.expanduser(filename)
         if self.num_page() == 0:
@@ -1962,7 +1962,7 @@ class BookViewerInteractive(object):
         if filename[-4:] == '.eps':
             wc = 0
         elif filename[-4:] == '.pdf':
-            if self.num_page() == 1:
+            if current_page or self.num_page() == 1:
                 wc = 1
             else:
                 wc = 7
@@ -1977,7 +1977,17 @@ class BookViewerInteractive(object):
         else:
             assert False, "unknown file format"
 
-        self.canvas.save_pic(ret=filename, wc=wc)
+        if wc == 5 and duration is None and remote_errors.get():
+            raise ValueError('Client GIF export requires duration in seconds per frame')
+        # Realize queued objects before the direct export renderer runs, while
+        # retaining the caller's update policy for subsequent plotting.
+        update = self._interactive_update
+        try:
+            if not update:
+                self.update(True)
+            self.canvas.save_pic(ret=filename, wc=wc, duration=duration)
+        finally:
+            self._interactive_update = update
 
     @allow_interactive_call2
     def savedata(self, filename, **kargs):

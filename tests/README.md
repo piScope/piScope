@@ -1,10 +1,18 @@
 # Test Suite Notes
 
-This directory contains the plotting regression tests for piScope.
+This directory contains the piScope test suites:
+
+- Plotting and export regressions remain directly under `tests/`, with the
+  existing `test_zNN_<command>.py` and `test_zzNN_<command>.py` naming conventions.
+- `units/` holds GUI-independent unit tests, including isolated LLM/noapp logic.
+- `integration/` holds LLM/noapp tests requiring a running piScope application
+  or client/server interaction.
+
+Unit and integration modules use descriptive `test_<topic>.py` names.
 
 ## Test Modes
 
-By default, `pytest` runs the full plotting test set.
+By default, `pytest` discovers all suites recursively.
 
 - Full run:
 
@@ -12,10 +20,17 @@ By default, `pytest` runs the full plotting test set.
   python -m pytest
   ```
 
-- Quick run:
+- Quick plotting run (skips unit and integration tests):
 
   ```bash
   python -m pytest --quick
+  ```
+
+- Select unit or integration tests:
+
+  ```bash
+  python -m pytest tests/units
+  python -m pytest tests/integration
   ```
 
 - Full run + generate/open PNG comparison report:
@@ -56,10 +71,4 @@ python tests/generate_comparison_html.py
 The output file is:
 
 - `tests/generated_images/reference_vs_generated.html`
-
-## More information to Developer/LLM
-
-For plotting test authoring conventions, see:
-
-- `dev_notes/instruction_to_add_test.md`
 

@@ -630,7 +630,7 @@ def cbar(*args, **kwargs):
 
 
 @redirect_to_aviewer
-def savefig(filename):
+def savefig(filename, current_page=False, duration=None):
     pass
 
 

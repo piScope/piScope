@@ -252,6 +252,9 @@ class AxesMod(Axes):
         try:
             super(AxesMod, self).draw(renderer)
         except:
+            from ifigure._private.client_execution import remote_errors
+            if remote_errors.get():
+                raise
             traceback.print_exc()
         finally:
             if len(rastered_a) > 0:

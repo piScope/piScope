@@ -366,6 +366,9 @@ class FigureCanvasWxAggMod(CanvasAgg):
         try:
             func(self.renderer, **kargs)
         except:
+            from ifigure._private.client_execution import remote_errors
+            if remote_errors.get():
+                raise
             dprint1("make_buffer_image faield")
 
         return self._bufferstring2image()
@@ -391,6 +394,9 @@ class FigureCanvasWxAggMod(CanvasAgg):
                                               noframe=True)
 
                     except:
+                        from ifigure._private.client_execution import remote_errors
+                        if remote_errors.get():
+                            raise
                         import traceback
                         traceback.print_exc()
                         dprint1('drawing axes failed: ' + str(a.figobj))

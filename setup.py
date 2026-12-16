@@ -1,9 +1,11 @@
+import glob
 import os
 import sys
 import shutil
 import subprocess
 
 from setuptools import setup
+from setuptools.command.build_py import build_py as _build_py
 from setuptools.command.install import install as _install
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "_build_system"))  # nopep8
@@ -17,6 +19,18 @@ def long_description():
         return f.read()
 
 
+class BuildPy(_build_py):
+    def _get_data_files(self):
+        data_files = super()._get_data_files()
+        skill_files = (glob.glob('skills/*/SKILL.md') +
+                       glob.glob('skills/*/scripts/*.py'))
+        data_files.append((
+            'ifigure.resources', 'skills',
+            os.path.join(self.build_lib, 'ifigure', 'resources', 'skills'),
+            [os.path.relpath(path, 'skills') for path in skill_files]))
+        return data_files
+
+
 class Install(_install):
     def run(self):
         if sys.platform in ("linux", "linux2"):
@@ -27,7 +41,7 @@ class Install(_install):
 
 
 if __name__ == '__main__':
-    cmdclass = {'install': Install, }
+    cmdclass = {'install': Install, 'build_py': BuildPy}
     setup(
         cmdclass=cmdclass,
         long_description=long_description(),

@@ -1,2 +1,4 @@
 include _build_system/*.py
+include skills/*/SKILL.md
+include skills/*/scripts/*.py
 
