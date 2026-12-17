@@ -89,7 +89,33 @@ v.savefig("sine_wave.pdf") # Save the plot as a PDF
 </tr>
 </table>
 
+### Plotting from an external interpreter or notebook
 
+Use piScope from a Python shell, script, or Jupyter notebook through
+`ifigure.interactive`. Plots appear in separate piScope GUI windows on the
+computer running Python. 
+
+```python
+from ifigure.interactive import launch, figure
+
+session = launch(targeting='fixed')  # Run once; reuse across commands or cells
+viewer = figure(1)
+viewer.plot([0, 1, 2], [0, 1, 0], hold=False)
+```
+
+Fixed targeting keeps the client's selected figure/page/axes independent of GUI
+selection changes. Use `targeting='gui'` to follow GUI selections instead.
+To reuse a running application, use `connect(PORT, targeting='fixed')` in place
+of `launch()`, importing `connect` from `ifigure.interactive`.
+
+Call `session.disconnect()` to leave piScope running, or
+`session.quit(force=True)` to close it and discard unsaved work. See the
+[client examples](example/plot_client/) and
+[Jupyter notebook](example/plot_client/notebook_fixed.ipynb) for complete workflows.
+
+```shell
+jupyter lab example/plot_client/notebook_fixed.ipynb
+```
 ### LLM sessions (experimental)
 
 After installing the updated piScope package, install the plotting skill into

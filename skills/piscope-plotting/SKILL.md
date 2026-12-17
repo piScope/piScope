@@ -122,6 +122,30 @@ Both client variables and the session's fixed target persist between requests.
 Call `session.disconnect()` when finished to leave piScope running. Executing
 this code as a file does not itself create a persistent interpreter.
 
+### Group plotting updates
+
+Use `session.buffered()` to send several plotting and styling commands together
+in one request, as in the example above. Commands execute when the block exits
+successfully. Prepare the figure/page/axes beforehand, and export afterward.
+This works in both client scripts and persistent interpreters using fixed
+targeting. Buffered calls do not return plot-object handles or query results.
+
+### When to use shell execution
+
+Prefer direct client calls for ordinary plotting, optionally grouped with
+`session.buffered()`. Use `session.execute(source)` for short synchronous scripts
+that need piScope's shell namespace, such as plotting data already loaded there.
+The `send.py` helper uses this supported execution path.
+
+- Variables share the human user's shell namespace; avoid overwriting existing
+  names unintentionally.
+- Scripts run on the GUI thread. Keep heavy calculations in the external client.
+- Completion includes synchronous plotting, but does not wait for background
+  threads or callbacks.
+- Success returns `'ok'`, not script variables or captured printed output.
+- Interactive input such as `input()` is unavailable. The first unhandled error
+  raises to the client and stops later statements; earlier effects remain.
+
 ### Shared API behavior
 
 - Standalone `plot` replaces content unless hold is enabled; `oplot` overlays.
@@ -131,8 +155,6 @@ this code as a file does not itself create a persistent interpreter.
   Use `aviewer(viewer)` when standalone commands should select that viewer.
 - `session.buffered()` is fixed-mode only. Export after the block. A failing
   command preserves its successful prefix and skips the remaining commands.
-- `session.execute(source)` runs in the shared piScope shell and raises on
-  unhandled errors. It waits for synchronous plotting, not background data jobs.
 - PDF defaults to all book pages; `current_page=True` saves the selected page.
   GIF requires an explicit frame duration, e.g. `duration=0.5` seconds.
 - `session.disconnect()` leaves piScope running and invalidates local handles.

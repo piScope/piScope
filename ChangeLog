@@ -1,3 +1,22 @@
+2026 12/16
+	* non-wx plotting clients enhancement
+        ** Improved non-wx plotting clients with persistent sessions, GUI/fixed
+          targeting, buffered updates, and script execution with error reporting.
+        ** Added Python shell and Jupyter examples, and packaged the LLM plotting
+        skill with the piscope-install-skill command.
+        ** Expanded plotting and client regression tests, including interpreter
+          lifetime, interruption, and Python 3.13 console handling.
+	* Plotting Fixes
+        ** Fixed multipage PDF export; added savefig current_page and GIF duration
+          options for noninteractive export.
+        ** Fixed blank 3D plots when the main window starts minimized.
+        ** Fixed triangle-index argument handling in tricontour, tripcolor, and
+          trisurf; improved triangular plotting help and triplot log-axis support.
+        ** Fixed FFT option handling in spec and added clearer errors for
+          insufficient time bins in spec/specgram.
+        ** Fixed duplicate object insertion by surface and histogram compatibility
+          with newer Matplotlib.
+
 2026 12/04
         * added hold to book_viewer_interactive.
 
