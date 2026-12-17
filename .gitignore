@@ -21,3 +21,9 @@ build
 dist
 *.egg-info
 tests/generated_images/
+.github/copilot-instructions.md
+
+# Local assistant configuration and session data
+/.agents/
+/.claude/
+/.context/

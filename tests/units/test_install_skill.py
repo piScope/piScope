@@ -61,16 +61,19 @@ def test_update_preserves_unrelated_and_identical_files(bundled_skill, tmp_path)
     assert unchanged.stat().st_mtime_ns == before
 
 
-def test_default_destination(bundled_skill, tmp_path, monkeypatch, capsys):
+def test_default_destinations(bundled_skill, tmp_path, monkeypatch, capsys):
     # Redirect expansion without modifying the user's HOME environment.
     def expanduser(path):
-        assert str(path) == '~/.agents/skills'
-        return tmp_path / 'user' / '.agents' / 'skills'
+        assert str(path) in ('~/.agents/skills', '~/.claude/skills')
+        return tmp_path / 'user' / str(path)[2:]
     monkeypatch.setattr(Path, 'expanduser', expanduser)
     install_skill.main([])
-    destination = tmp_path / 'user/.agents/skills/piscope-plotting'
-    assert (destination / 'SKILL.md').read_bytes() == (bundled_skill / 'SKILL.md').read_bytes()
-    assert str(destination) in capsys.readouterr().out
+    output = capsys.readouterr().out
+    for agent in ('.agents', '.claude'):
+        destination = tmp_path / 'user' / agent / 'skills/piscope-plotting'
+        for name in install_skill.SKILL_FILES:
+            assert (destination / name).read_bytes() == (bundled_skill / name).read_bytes()
+        assert str(destination) in output
 
 
 def test_invalid_destination_reports_error(bundled_skill, tmp_path, capsys):

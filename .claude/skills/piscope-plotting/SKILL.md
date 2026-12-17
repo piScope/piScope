@@ -1,1 +1,0 @@
-../../../skills/piscope-plotting/SKILL.md

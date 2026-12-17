@@ -40,15 +40,18 @@ def main(argv=None):
         description='Install or update the bundled piScope plotting skill. '
                     'Replace differing bundled files; preserve unrelated files.')
     parser.add_argument(
-        '--target', default='~/.agents/skills', metavar='DIRECTORY',
-        help='parent skills directory (default: ~/.agents/skills)')
+        '--target', metavar='DIRECTORY',
+        help='install only into this parent skills directory '
+             '(default: both ~/.agents/skills and ~/.claude/skills)')
     args = parser.parse_args(argv)
-    try:
-        destination, count = install_skill(args.target)
-    except OSError as error:
-        parser.exit(1, f'{parser.prog}: {error}\n')
-    print(f'{destination}: {count} file(s) updated, '
-          f'{len(SKILL_FILES) - count} unchanged.')
+    targets = [args.target] if args.target else ['~/.agents/skills', '~/.claude/skills']
+    for target in targets:
+        try:
+            destination, count = install_skill(target)
+        except OSError as error:
+            parser.exit(1, f'{parser.prog}: {error}\n')
+        print(f'{destination}: {count} file(s) updated, '
+              f'{len(SKILL_FILES) - count} unchanged.')
 
 
 if __name__ == '__main__':
