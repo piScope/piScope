@@ -119,7 +119,8 @@ jupyter lab example/plot_client/notebook_fixed.ipynb
 ### LLM sessions (experimental)
 
 After installing the updated piScope package, install the plotting skill into
-`~/.agents/skills/piscope-plotting` to let an LLM agent control a persistent
+`~/.agents/skills/piscope-plotting` and `~/.claude/skills/piscope-plotting` to
+let an LLM agent control a persistentto let an LLM agent control a persistent
 piScope session:
 
 ```bash
