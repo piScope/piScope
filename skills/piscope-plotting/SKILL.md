@@ -12,6 +12,8 @@ Use this skill when the user wants to create, update, or save a plot in piScope.
 - Use piScope plotting commands, not `matplotlib.pyplot`.
 - Reuse a persistent application and select `targeting='fixed'` for LLM work.
   Human interactive shells can use `targeting='gui'` to follow GUI selections.
+- For a new work session, launch a new piScope as persistent application mode and
+  take the responsibility to close it, when the session is closed.
 - Plot commands open or update the figure window. Leave the main window's
   visibility unchanged unless the user requests otherwise. Do not add wx
   `Iconize`, `Show`, or `Raise` calls to make plots visible; ordinary plotting,
