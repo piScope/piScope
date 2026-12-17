@@ -369,8 +369,10 @@ def launch(filename=None, *, exe=None, targeting=None):
         command.append(filename)
     with tempfile.NamedTemporaryFile() as log:
         with open(log.name) as reader:
+            # Keep command-runner process-group cleanup separate from ownership.
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
-                                       stdout=log, stderr=subprocess.STDOUT)
+                                       stdout=log, stderr=subprocess.STDOUT,
+                                       start_new_session=True)
             deadline = time.monotonic() + 30
             port = None
             try:

@@ -856,7 +856,7 @@ class ifigure_app(BookViewerFrame):
         make some default empty project
         '''
         self._set_proj(ProjectTop())
-        # return None
+        #return None
         book = self.proj.onAddBook()
         # book._keep_data_in_tree = True
         ipage = book.add_page()

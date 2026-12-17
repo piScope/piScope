@@ -1,5 +1,5 @@
 """
-Skill installation preserves existing files unless an update is requested.
+Skill installation updates bundled files and preserves unrelated files.
 """
 
 from pathlib import Path
@@ -34,24 +34,19 @@ def test_new_and_repeated_install(bundled_skill, tmp_path, capsys):
     assert before == {name: (destination / name).stat().st_mtime_ns for name in expected}
 
 
-def test_conflict_prevents_partial_install(bundled_skill, tmp_path, capsys):
+def test_update_completes_partial_install(bundled_skill, tmp_path, capsys):
     target = tmp_path / 'agent-skills'
     destination = target / 'piscope-plotting'
     (destination / 'scripts').mkdir(parents=True)
-    # A conflict in the last file must also prevent installing earlier files.
     custom = destination / 'scripts/send.py'
     custom.write_text('custom sender\n')
-    with pytest.raises(SystemExit) as error:
-        install_skill.main(['--target', str(target)])
-    assert error.value.code == 1
-    message = capsys.readouterr().err
-    assert '--force' in message and str(custom) in message
-    assert custom.read_text() == 'custom sender\n'
-    assert not (destination / 'SKILL.md').exists()
-    assert not (destination / 'scripts/launch.py').exists()
+    install_skill.main(['--target', str(target)])
+    assert '3 file(s) updated' in capsys.readouterr().out
+    for name in install_skill.SKILL_FILES:
+        assert (destination / name).read_bytes() == (bundled_skill / name).read_bytes()
 
 
-def test_force_preserves_unrelated_and_identical_files(bundled_skill, tmp_path):
+def test_update_preserves_unrelated_and_identical_files(bundled_skill, tmp_path):
     target = tmp_path / 'agent-skills'
     destination, _ = install_skill.install_skill(target)
     custom = destination / 'SKILL.md'
@@ -60,7 +55,7 @@ def test_force_preserves_unrelated_and_identical_files(bundled_skill, tmp_path):
     unrelated.write_text('local helper\n')
     unchanged = destination / 'scripts/launch.py'
     before = unchanged.stat().st_mtime_ns
-    install_skill.main(['--target', str(target), '--force'])
+    install_skill.main(['--target', str(target)])
     assert custom.read_bytes() == (bundled_skill / 'SKILL.md').read_bytes()
     assert unrelated.read_text() == 'local helper\n'
     assert unchanged.stat().st_mtime_ns == before

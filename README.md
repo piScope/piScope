@@ -126,10 +126,8 @@ piScope session:
 piscope-install-skill
 ```
 
-To update an existing skill whose files differ, run
-`piscope-install-skill --force`. Identical files and unrelated files are preserved.
-
-The skill includes its instructions and scripts for launching piScope and
+Run the same command to update an existing skill. Bundled files are replaced
+when they differ.The skill includes its instructions and scripts for launching piScope and
 sending commands to its server.
 
 

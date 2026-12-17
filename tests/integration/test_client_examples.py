@@ -55,32 +55,73 @@ finally:
 ''')
 
 
-def test_plotting_skill_helpers(run_isolated_python):
+@pytest.mark.parametrize('main_plot_open', [True, False])
+def test_plotting_skill_helpers(run_isolated_python, main_plot_open):
     run_isolated_python(f'''
+import os
+import pickle
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from ifigure import interactive as p
 helpers = Path({str(ROOT / 'skills/piscope-plotting/scripts')!r})
+# Exercise both layouts: a fresh profile retains the main book by default;
+# a saved layout with its plotting panel closed removes it during startup.
+if not {main_plot_open!r}:
+    rc = Path(os.environ['PISCOPERC'])
+    rc.mkdir(parents=True, exist_ok=True)
+    with (rc / 'gui_geom').open('wb') as stream:
+        pickle.dump(dict(sh=[True, False, False, False, True],
+                         size=[800, 500], pos=[200, 248, 300]), stream)
 def run(name, *args):
     return subprocess.run([sys.executable, str(helpers/name), *args],
                           capture_output=True, text=True, timeout=15)
-result = run('launch.py')
-assert result.returncode == 0, result.stdout + result.stderr
-port, pid = map(int, result.stdout.strip().split())
-s = p.connect(port, targeting='fixed')
+# Simulate an agent tool that cleans up its process group after launch.py exits.
+source = """
+import subprocess
+import sys
+result = subprocess.run([sys.executable, sys.argv[1]], capture_output=True,
+                        text=True, timeout=15, check=True)
+print(result.stdout.strip(), flush=True)
+input()
+"""
+runner = subprocess.Popen([sys.executable, '-c', source, str(helpers/'launch.py')],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, start_new_session=True)
+s = None
 try:
+    port, pid = map(int, runner.stdout.readline().strip().split())
+    s = p.connect(port, targeting='fixed')
     assert s.pid == pid and not s.owned
+    os.killpg(runner.pid, signal.SIGKILL)
+    runner.wait(timeout=5)
+    assert s.status()['pid'] == pid
+    assert s.figures() == ()
+    assert s._request(('h', 'wx.GetApp().TopWindow.book is None'))
+    # Window-manager minimization may complete after execute() returns.
+    deadline = time.monotonic() + 5
+    while not s._request(('h', 'wx.GetApp().TopWindow.IsIconized()')):
+        assert time.monotonic() < deadline, 'main window did not minimize'
+        time.sleep(0.05)
     result = run('send.py', '--port', str(port), 'figure(1); plot([1, 2]); helper_value = 42')
     assert result.returncode == 0, result.stdout + result.stderr
     result = run('send.py', '--port', str(port), 'assert helper_value == 42; figure(1); showpage(0); isec(0); oplot([3, 4])')
     assert result.returncode == 0, result.stdout + result.stderr
     assert len(s.get_figure(1).get_page().get_axes(0).get_childnames()) == 2
+    assert s._request(('h', 'wx.GetApp().TopWindow.book is None'))
+    assert s._request(('h', 'wx.GetApp().TopWindow.aviewer is not wx.GetApp().TopWindow'))
+    assert s._request(('h', 'wx.GetApp().TopWindow.IsIconized()'))
     result = run('send.py', '--port', str(port), "raise ValueError('helper-error')")
     assert result.returncode != 0 and 'helper-error' in result.stderr
     assert s.is_alive()
 finally:
-    s.kill()
+    if runner.poll() is None:
+        os.killpg(runner.pid, signal.SIGKILL)
+    runner.communicate(timeout=5)
+    if s is not None:
+        s.kill()
 ''')
 
 

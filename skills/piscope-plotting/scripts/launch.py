@@ -14,6 +14,13 @@ def main() -> None:
     from ifigure.interactive import launch
 
     session = launch(exe=args.exe, targeting='fixed')
+    session.execute("""
+import wx
+app = wx.GetApp().TopWindow
+if app.book is not None:
+    app.onCloseFigureDeleteBook()
+app.Iconize(True)
+""")
     print(session.port, session.pid, flush=True)
     session.disconnect()
 
