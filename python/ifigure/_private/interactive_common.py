@@ -652,7 +652,7 @@ _RAW_DOCS = {
         arrays rather than the object:
             tri = triangulation.triangles
             triplot(tri, triangulation.x, triangulation.y)
- 
+
         To exclude masked triangles, use triangulation.get_masked_triangles()
         instead of triangulation.triangles, or pass mask=triangulation.mask.
     ''',

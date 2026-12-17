@@ -27,6 +27,10 @@ from ifigure._private.client_process import LocalProcess
 from ifigure._private import client_protocol as protocol
 
 args = ['-q'] if {interpreter!r} == 'cpython' else ['-m', 'IPython', '--no-banner', '--simple-prompt']
+if {interpreter!r} == 'cpython':
+    # Exercise the default console, including PyREPL on Python 3.13+.
+    os.environ.pop('PYTHON_BASIC_REPL', None)
+    os.environ['TERM'] = 'xterm-256color'
 if {interpreter!r} == 'ipython_wx':
     args = ['-m', 'IPython', '--no-banner', '--colors=NoColor',
             '--TerminalInteractiveShell.simple_prompt=False']
@@ -36,6 +40,7 @@ child = pexpect.spawn(sys.executable, args, encoding='utf-8', timeout=15)
 process = None
 prompt = r'>>> ' if {interpreter!r} == 'cpython' else r'In \\[\\d+\\]: '
 prompt_number = 1
+command_number = 0
 def expect_prompt():
     global prompt_number
     if {interpreter!r} == 'ipython_wx':
@@ -44,10 +49,23 @@ def expect_prompt():
     else:
         child.expect(prompt)
 def execute(source):
+    global command_number
+    if {interpreter!r} == 'cpython':
+        command_number += 1
+        suffix = 'done-' + str(command_number)
+        # Split the marker so terminal echo cannot acknowledge execution.
+        child.sendline(source + "; print('piscope-test-' + " + repr(suffix) + ", flush=True)")
+        # PyREPL can redraw prompts before the submitted command finishes.
+        # Match both together to retain command output in child.before.
+        child.expect('piscope-test-' + suffix + r'[\\s\\S]*?' + prompt)
+        return
     child.sendline(source)
     expect_prompt()
 try:
     expect_prompt()
+    if {interpreter!r} == 'cpython':
+        execute("import time; from pathlib import Path; print('>>> ', flush=True); time.sleep(0.2); Path('command-finished').touch()")
+        assert Path('command-finished').exists(), 'prompt matched before command completion'
     if {interpreter!r} == 'ipython_wx':
         execute('%gui wx')
         execute("import wx; external_app = wx.App(False); assert get_ipython().active_eventloop == 'wx'; print('wx-integration-ok')")
