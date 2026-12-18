@@ -42,9 +42,18 @@ def main(argv=None):
     parser.add_argument(
         '--target', metavar='DIRECTORY',
         help='install only into this parent skills directory '
-             '(default: both ~/.agents/skills and ~/.claude/skills)')
+             '(default: ~/.agents/skills, plus ~/.claude/skills and '
+             '~/.copilot/skills when their agent directories exist)')
     args = parser.parse_args(argv)
-    targets = [args.target] if args.target else ['~/.agents/skills', '~/.claude/skills']
+    if args.target:
+        targets = [args.target]
+    else:
+        targets = ['~/.agents/skills']
+        for directory in ('~/.claude', '~/.copilot'):
+            if Path(directory).expanduser().is_dir():
+                targets.append(directory + '/skills')
+            else:
+                print(f'{directory}/skills: skipped ({directory} directory not found).')
     for target in targets:
         try:
             destination, count = install_skill(target)

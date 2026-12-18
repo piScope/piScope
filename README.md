@@ -118,16 +118,31 @@ jupyter lab example/plot_client/notebook_fixed.ipynb
 ```
 ### LLM sessions (experimental)
 
-After installing the updated piScope package, install the plotting skill into
-`~/.agents/skills/piscope-plotting` and `~/.claude/skills/piscope-plotting` to let an LLM agent control a persistent piScope session:
+After installing the updated piScope package, install the plotting skill to let
+an LLM agent control a persistent piScope session:
 
 ```bash
 piscope-install-skill
 ```
 
+By default, this installs into the following personal skill directories:
+
+- `~/.agents/skills/piscope-plotting` (Codex and other compatible agents), always.
+- `~/.claude/skills/piscope-plotting` (Claude Code), if `~/.claude` exists.
+- `~/.copilot/skills/piscope-plotting` (GitHub Copilot), if `~/.copilot` exists.
+
+The command reports updated and skipped destinations. Use
+`piscope-install-skill --target DIRECTORY` to install only into the specified
+parent skills directory, creating it if needed. For example, to install for
+Copilot even when `~/.copilot` does not yet exist:
+
+```bash
+piscope-install-skill --target ~/.copilot/skills
+```
+
 Run the same command to update an existing skill. Bundled files are replaced
-when they differ. The skill includes its instructions and scripts for launching piScope and
-sending commands to its server.
+when they differ. The skill includes its instructions and scripts for launching
+piScope and sending commands to its server.
 
 
 ### Directories
