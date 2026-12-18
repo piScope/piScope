@@ -10,10 +10,15 @@ Use this skill when the user wants to create, update, or save a plot in piScope.
 ## Core rules
 
 - Use piScope plotting commands, not `matplotlib.pyplot`.
-- Reuse a persistent application and select `targeting='fixed'` for LLM work.
-  Human interactive shells can use `targeting='gui'` to follow GUI selections.
-- For a new work session, launch a new piScope as persistent application mode and
-  take the responsibility to close it, when the session is closed.
+- Launch a new persistent piScope for each new work session unless the user
+  explicitly requests an existing application. Retain its port and PID and reuse
+  that application for subsequent requests in the same work session.
+- An application discovered through process or port inspection must not be
+  assumed to belong to this work session. Connect to another session's application
+  only when the user explicitly requests it.
+- Select `targeting='fixed'` for LLM work.
+- Take responsibility for closing the application launched for this work session
+  when the work session is closed.
 - Plot commands open or update the figure window. Leave the main window's
   visibility unchanged unless the user requests otherwise. Do not add wx
   `Iconize`, `Show`, or `Raise` calls to make plots visible; ordinary plotting,
@@ -39,8 +44,8 @@ the environment.
 
 ## Choose a client workflow
 
-Reuse one running piScope application across plotting requests. The external
-Python client can be a short-lived process or a persistent interpreter.
+Reuse the application selected for this work session across plotting requests.
+The external Python client can be a short-lived process or a persistent interpreter.
 `llmrun` invokes Python from its environment; separate invocations start separate
 interpreters. It does not retain Python variables between invocations.
 
@@ -52,15 +57,17 @@ interpreters. It does not retain Python variables between invocations.
 
 ### Send a command with the helper
 
-If no suitable piScope application is running, launch one once:
+If you have already launched piScope for this work session, reuse its retained
+port. Otherwise, launch it once using the helper below, unless the user explicitly
+requested to connect to an existing application:
 
 ```bash
 llmrun /absolute/path/to/piscope-plotting/scripts/launch.py
 ```
 
 The helper prints `PORT PID` and disconnects, leaving piScope running. Retain
-the port for subsequent requests. If piScope is already running with a known
-port, use that port directly. Set `PORT` to the chosen port, then send commands:
+both values for this work session. Set `PORT` to that application's port, or the
+port of the application the user explicitly requested, then send commands:
 
 ```bash
 llmrun /absolute/path/to/piscope-plotting/scripts/send.py --port "$PORT" "figure(1); showpage(0); isec(0); plot([1,2,3])"
@@ -175,6 +182,17 @@ The `send.py` helper uses this supported execution path.
   or lost reply does not establish whether the command ran; do not retry blindly.
 
 ## Plotting command
+
+When a command's arguments or behavior are unclear, consult its documentation
+in the installed package; a source checkout is not required:
+
+```python
+from ifigure._private import interactive_common
+print(interactive_common.DOCS["tricontour"])
+```
+
+Replace `tricontour` with the command you need. This dictionary stores the
+docstrings used by `ifigure.interactive` commands.
 
 ### Figure and axes management
 - `figure`, `showpage`, `cla`, `cls`, `clf`, `subplot`, `isec`, `isection`
