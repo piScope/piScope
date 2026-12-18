@@ -25,7 +25,7 @@ For the above purposes, &pi;Scope is equipped with:
  pip install piScope
 
  or
- 
+
  git clone git@github.com:piScope/piScope.git; cd piScope
  pip install .
 ```
@@ -93,7 +93,7 @@ v.savefig("sine_wave.pdf") # Save the plot as a PDF
 
 Use piScope from a Python shell, script, or Jupyter notebook through
 `ifigure.interactive`. Plots appear in separate piScope GUI windows on the
-computer running Python. 
+computer running Python.
 
 ```python
 from ifigure.interactive import launch, figure
