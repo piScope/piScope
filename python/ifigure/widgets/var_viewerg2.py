@@ -609,15 +609,15 @@ class VarViewerG(wx.Panel):
                 bottom.Add(self.tc_path, 1, wx.EXPAND | wx.ALL, 1)
             else:
                 from ifigure.ifigure_config import icondir
-                path = os.path.join(icondir, '16x16', mode+'.png')
+                path = os.path.join(icondir, '24x24', mode+'.png')
                 image = wx.Image(path, wx.BITMAP_TYPE_PNG).ConvertToBitmap()
                 bt = wx.BitmapButton(self, -1, image)
                 bt.SetToolTip(wx.ToolTip(mode))
                 if mode == 'trash':
                     bottom.AddStretchSpacer()
-                    bottom.Add(bt, 0)
+                    bottom.Add(bt, 0, wx.ALL, 2)
                 else:
-                    bottom.Add(bt, 0)
+                    bottom.Add(bt, 0, wx.ALL, 2)
 
                 def func(e, mode=mode): return self.onButton(e, mode)
                 self.Bind(wx.EVT_BUTTON, func, bt)
