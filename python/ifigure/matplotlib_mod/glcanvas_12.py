@@ -239,12 +239,14 @@ class MyGLCanvas(glcanvas.GLCanvas):
         glUniform4fv(self.shader.uniform_loc['uAmbient'], 1,
                      (ambient, ambient, ambient, 1.0))
 
-        glUniform4fv(self.shader.uniform_loc['uLightDir'], 1, light_direction)
+        glUniform4f(self.shader.uniform_loc['uLightDir'],
+                    *light_direction[:3], 0.0)
         glUniform3fv(self.shader.uniform_loc['uLightColor'], 1, light_color)
         glUniform1fv(self.shader.uniform_loc['uLightPow'], 1, light)
         glUniform1fv(self.shader.uniform_loc['uLightPowSpec'], 1, specular)
         glUniform3fv(self.shader.uniform_loc['uClipLimit1'], 1, clip_limit1)
         glUniform3fv(self.shader.uniform_loc['uClipLimit2'], 1, clip_limit2)
+        self._shadow_clip_limits = clip_limit1, clip_limit2
 
         self._wireframe = wireframe
         self._light_direction = light_direction
@@ -513,6 +515,9 @@ class MyGLCanvas(glcanvas.GLCanvas):
         self.select_shader(self.dshader)
         # self.force_fill_screen()
 
+        clip_limit1, clip_limit2 = self._shadow_clip_limits
+        self.set_uniform(glUniform3fv, 'uClipLimit1', 1, clip_limit1)
+        self.set_uniform(glUniform3fv, 'uClipLimit2', 1, clip_limit2)
         projM, minZ, maxZ = self.prepare_proj_matrix()
 
         glMatrixMode(GL_MODELVIEW)

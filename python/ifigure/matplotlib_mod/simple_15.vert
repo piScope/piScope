@@ -28,7 +28,7 @@ out vec3 ClipDistance0;
 out vec3 normal;
 out vec3 camera_dir;
 out vec3 light_dir;
-out vec3 LightDist;
+out vec4 lightClipPosition;
 out vec2 atlas_data;
 out float atlas;
 out float array_id;
@@ -101,12 +101,7 @@ void main() {
     
     
        ClipDistance0 = vec3(uWorldM * Vertex);
-       LightDist = (uShadowM * Vertex).xyz/(uShadowM * Vertex).w;
-
-       LightDist[0] = (LightDist[0]+1.0)/2.0;
-       LightDist[1] = (LightDist[1]+1.0)/2.0;
-       LightDist[2] = (LightDist[2]+1.0)/2.0;
-      /*LightDist = (LightDist - uShadowMinZ)/(uShadowMaxZ - uShadowMinZ);*/
+       lightClipPosition = uShadowM * Vertex;
    }
    if (uLineStyle != -1){
        atlas = vertex_id;

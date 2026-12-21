@@ -23,7 +23,7 @@ varying vec3 ClipDistance0;
 varying vec3 normal;
 varying vec3 camera_dir;
 varying vec3 light_dir;
-varying vec3 LightDist;
+varying vec4 lightClipPosition;
 varying vec2 atlas_data;
 varying float atlas;
 varying float array_id;
@@ -84,12 +84,7 @@ void main() {
        //light_dir  = gl_NormalMatrix *  uLightDir.xyz;
     
        ClipDistance0 = vec3(uWorldM * gl_Vertex);
-       LightDist = (uShadowM * gl_Vertex).xyz/(uShadowM * gl_Vertex).w;
-
-       LightDist[0] = (LightDist[0]+1.0)/2.0;
-       LightDist[1] = (LightDist[1]+1.0)/2.0;
-       LightDist[2] = (LightDist[2]+1.0)/2.0;
-      /*LightDist = (LightDist - uShadowMinZ)/(uShadowMaxZ - uShadowMinZ);*/
+       lightClipPosition = uShadowM * gl_Vertex;
    }
    if (uLineStyle != -1){
        atlas = vertex_id;

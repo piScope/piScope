@@ -7,27 +7,22 @@ uniform vec3  uClipLimit2;
 uniform int  uUseClip;
 uniform int  uHasHL;
 void main(){
-     float bias = 0.001;
-     if (uUseClip == 1){
-     if (ClipDistance0[0] < uClipLimit1[0]-bias){
-        discard;
-     }
-     if (ClipDistance0[1] < uClipLimit1[1]-bias){
-        discard;
-     }
-     if (ClipDistance0[2] < uClipLimit1[2]-bias){
-        discard;
-     }
-     if (ClipDistance0[0] > uClipLimit2[0]+bias){
-        discard;
-     }
-     if (ClipDistance0[1] > uClipLimit2[1]+bias){
-        discard;
-     }
-     if (ClipDistance0[2] > uClipLimit2[2]+bias){
-        discard;
-     }
-     }
+    float bias = 0.001;
+    if (uUseClip == 1 || uUseClip == 3){
+        if (any(lessThan(ClipDistance0, vec3(-bias))) ||
+            any(greaterThan(ClipDistance0, vec3(1.0 + bias)))){
+            discard;
+        }
+    }
+
+    if (uUseClip == 2 || uUseClip == 3){
+        float distance = dot(ClipDistance0 - vec3(0.5), uClipLimit1)
+                         - uClipLimit2[0];
+        if ((uClipLimit2[1] > 0.0 && distance > bias) ||
+            (uClipLimit2[1] <= 0.0 && distance < -bias)){
+            discard;
+        }
+    }
 
     // Not really needed, OpenGL does it anyway
     float moment1 = gl_FragCoord.z;

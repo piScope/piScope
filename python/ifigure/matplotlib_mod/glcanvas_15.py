@@ -429,7 +429,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         self.set_uniform(glUniform3fv, 'uClipLimit1', 1, clip_limit1)
         self.set_uniform(glUniform3fv, 'uClipLimit2', 1, clip_limit2)
-        glUniform4fv(self.shader.uniform_loc['uLightDir'], 1, light_direction)
+        glUniform4f(self.shader.uniform_loc['uLightDir'],
+                    *light_direction[:3], 0.0)
         glUniform3fv(self.shader.uniform_loc['uLightColor'], 1, light_color)
         glUniform1fv(self.shader.uniform_loc['uLightPow'], 1, light)
         glUniform1fv(self.shader.uniform_loc['uLightPowSpec'], 1, specular)

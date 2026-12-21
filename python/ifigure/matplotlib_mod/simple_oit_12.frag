@@ -20,7 +20,7 @@ varying vec3 ClipDistance0;
 varying vec3 normal;
 varying vec3 camera_dir;
 varying vec3 light_dir;
-varying vec3 LightDist;
+varying vec4 lightClipPosition;
 varying vec2 atlas_data;
 varying float atlas;
 
@@ -103,7 +103,7 @@ float PCF(sampler2D depths, vec2 size, vec2 uv, float compare){
     for(int x=-2; x<=2; x++){
         for(int y=-2; y<=2; y++){
             vec2 off = vec2(x,y)/size;
-	    pixel = texture2D(depths, uv + off)[0]/255. + texture2D(depths, uv + off)[1];
+	    pixel = texture2D(depths, uv + off).r;
 	    if (pixel > compare){
                result += 1;
 	    }
@@ -204,6 +204,7 @@ void main() {
      
      float sh  = 1.0;
      if (uUseShadowMap == 1){
+        vec3 LightDist = 0.5 * (lightClipPosition.xyz / lightClipPosition.w + 1.0);
         float offset = 0.00005+0.00005*sqrt(1-dot(n,l)*dot(n,l));
         sh = PCF(uShadowTex, uShadowTexSize,
 	                LightDist.xy, LightDist.z-offset)*1;
