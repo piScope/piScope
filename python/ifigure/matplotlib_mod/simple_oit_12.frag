@@ -262,6 +262,9 @@ void main() {
      
      if (uisMarker == 1){
         vec4 color = texture2D(uMarkerTex, gl_PointCoord);
+        if (color.a == 0.0){
+            discard;
+        }
         gl_FragData[0] = color;
      }
 

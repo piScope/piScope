@@ -1501,9 +1501,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             glDisable(GL_DEPTH_TEST)
         self.set_uniform(glUniform1i, 'uisMarker', 1)
         glPointSize(marker_size * 2 * multisample + 1)
-        glAlphaFunc(GL_GREATER, 0.5)
         glEnable(GL_POINT_SPRITE)
-        glEnable(GL_ALPHA_TEST)
         self.set_view_offset()
 
         vertex_id = vbos['vertex_id']
@@ -1518,7 +1516,6 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         self.set_uniform(glUniform4fv, 'uViewOffset', 1,
                          (0, 0, 0., 0.))
-        glDisable(GL_ALPHA_TEST)
         glDisable(GL_POINT_SPRITE)
 
         self.set_uniform(glUniform1i, 'uisMarker', 0)

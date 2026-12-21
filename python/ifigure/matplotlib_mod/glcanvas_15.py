@@ -1622,7 +1622,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
                     kwargs['atlas'] = atlas
                     self.draw_path_drawarray(vbos, gc, path, rgbEdge, **kwargs)
         else:
-            counts = kwargs.get('vcounts', vbos['counts'])
+            counts = np.atleast_1d(kwargs.get('vcounts', vbos['counts']))
             firsts = np.hstack((0, np.cumsum(counts)))[:-1]
             self.draw_polygon(vbos, gc, firsts, counts, facecolor=rgbFace,
                               edgecolor=gc._rgb)

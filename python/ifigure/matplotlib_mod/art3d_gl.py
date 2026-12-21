@@ -324,14 +324,14 @@ class LineGL(ArtGL, Line3D):
             self._gl_3dpath = (x, y, z, norms, indexset)
 
     def update_marker_texture(self, renderer):
-        updte = False
+        alpha = self.get_alpha()
         m_facecolor = self.get_markerfacecolor()
         m_edgecolor = self.get_markeredgecolor()
         m_edgewidth = self.get_markeredgewidth()
         m_marker = self.get_marker()
         m_size = renderer.points_to_pixels(self._markersize)
         marker_param = (m_size, m_edgecolor,
-                        m_facecolor, m_edgewidth, m_marker)
+                        m_facecolor, m_edgewidth, m_marker, alpha)
 
         if self._marker in self._gl_marker_tex:
             data = self._gl_marker_tex[self._marker]
@@ -344,6 +344,9 @@ class LineGL(ArtGL, Line3D):
                                    edgecolor=m_edgecolor,
                                    facecolor=m_facecolor,
                                    edgewidth=m_edgewidth)
+        if alpha is not None and alpha != 1:
+            marker_path = marker_path.copy()
+            marker_path[..., 3] = np.rint(marker_path[..., 3] * alpha)
         data = {'path': marker_path,
                 'param': marker_param}
         self._gl_marker_tex[self._marker] = data
@@ -527,13 +530,12 @@ class AxesImageGL(ArtGL, AxesImage):
                 except:
                     # this is for an old version of matplotlib
                     im = self.make_image(renderer.get_image_magnification())
+                else:
+                    alpha = self.get_alpha()
+                    if alpha is not None:
+                        im[..., 3] = np.rint(im[..., 3] * alpha)
                 idx_none = im[..., 3] == 0
                 im[idx_none, 0:3] = 255
-
-                idx_not_none = im[..., 3] != 0
-
-                alpha = 255 if self.get_alpha() is None else int(self.get_alpha()*255)
-                im[idx_not_none, 3] = alpha
 
                 self._im_cache = im
                 gc = renderer.new_gc()
@@ -641,10 +643,7 @@ class Line3DCollectionGL(ArtGL, Line3DCollection):
 #    set_edgecolors = set_edgecolor
 
     def set_alpha(self, a):
-        self._alpha = a
-        if self._gl_solid_edgecolor is not None:
-            c = cc.to_rgba(self._gl_solid_edgecolor, alpha=a)
-            self._gl_solid_edgecolor = c
+        super().set_alpha(a)
         self._update_ec = True
 
     def get_alpha(self):
@@ -660,7 +659,7 @@ class Line3DCollectionGL(ArtGL, Line3DCollection):
         if self._c_data is None:
             self._gl_solid_edgecolor = self.get_color()[0]
         if self._gl_solid_edgecolor is not None:
-            f = cc.to_rgba(self._gl_solid_edgecolor)
+            f = cc.to_rgba(self._gl_solid_edgecolor, alpha=self.get_alpha())
             self._gl_edgecolor = np.tile(f, (len(self._gl_3dpath[2]), 1))
         else:
             self._gl_edgecolor = self.to_rgba(self._c_data)
@@ -1092,6 +1091,7 @@ class Polygon3DGL(ArtGL, Polygon):
     def __init__(self, xyz, **kargs):
         ArtGL.__init__(self)
 
+        self._update_fc = True
         self._gl_3dpath = kargs.pop('gl_3dpath', None)
         self._gl_lighting = kargs.pop('gl_lighting', True)
         xy = xyz[:, 0:2]
@@ -1117,6 +1117,10 @@ class Polygon3DGL(ArtGL, Polygon):
         # I am not sure what I should return...
         return 1
 
+    def set_alpha(self, alpha):
+        super().set_alpha(alpha)
+        self._update_fc = True
+
     @draw_wrap
     def draw(self, renderer):
         if isSupportedRenderer(renderer):
@@ -1137,15 +1141,18 @@ class Polygon3DGL(ArtGL, Polygon):
 #           if not glcanvas.has_vbo_data(self):
             glcanvas.start_draw_request(self)
 
-            if self._invalidz:
-                if glcanvas.has_vbo_data(self):
-                    d = glcanvas.get_vbo_data(self)
+            if glcanvas.has_vbo_data(self):
+                d = glcanvas.get_vbo_data(self)
+                if self._invalidz:
                     d[0]['v'].need_update = True
+                if self._update_fc and d[0].get('fc') is not None:
+                    d[0]['fc'].need_update = True
             self._invalidz = False
             renderer.gl_draw_path(gc, self._verts3d,  trans,
                                   rgbFace=rgbFace,
                                   rgbEdge=rgbFace,
                                   stencil_test=self.do_stencil_test)
+            self._update_fc = False
 #           glcanvas.update_gc(self, gc)
             glcanvas.end_draw_request()
 #           else:
@@ -1161,6 +1168,7 @@ class Polygon3DGL(ArtGL, Polygon):
 def polygon_2d_to_gl(obj, zs, zdir):
     obj.__class__ = Polygon3DGL
     obj._invalidz = True
+    obj._update_fc = True
     obj.do_stencil_test = True
     obj._gl_lighting = True
     obj.set_3d_properties(zs=zs, zdir=zdir)
