@@ -192,13 +192,6 @@ class MyGLCanvas(glcanvas.GLCanvas):
             func, args, kwargs = self._current_uniform[name]
             self.set_uniform(func, name, *args, **kwargs)
 
-    def __del__(self):
-        if len(self.frames) > 0:
-            glDeleteFramebuffers(len(frames), self.frames)
-        if len(self.bufs) > 0:
-            glDeleteRenderbuffers(len(bufs), self.bufs)
-        self.vbo_check = None
-
     def start_draw_request(self, artist):
         self._draw_request = artist
         tag = self.get_container(artist)
@@ -539,8 +532,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
         tex = gen_tex(w, h, GL_RGBA, GL_RGBA, GL_UNSIGNED_BYTE)
         tex2 = gen_tex(w, h, GL_RGBA, GL_RGBA, GL_FLOAT)
         dtex = gen_tex(w, h, GL_RGBA, GL_RGBA, GL_UNSIGNED_BYTE)
-        otex = gen_tex(w, h, GL_RGBA12, GL_RGBA, GL_FLOAT)
-        otex2 = gen_tex(w, h, GL_RGBA12, GL_RGBA, GL_FLOAT)
+        otex = gen_tex(w, h, GL_RGBA16F, GL_RGBA, GL_FLOAT)
+        otex2 = gen_tex(w, h, GL_RGBA16F, GL_RGBA, GL_FLOAT)
 
         buf = gen_renderbuffer(w, h, depth_stencil_format)
         dbuf = gen_renderbuffer(w, h, depth_stencil_format)
@@ -582,7 +575,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             bufs.append(smallbuf)
             frames.append(frame2)
 
-        self.bufs.append(buf)
+        self.bufs.extend(bufs)
         self.frames.extend(frames)
         # self.stcs.append(buf)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
@@ -809,7 +802,6 @@ class MyGLCanvas(glcanvas.GLCanvas):
             glFramebufferTexture2D(GL_FRAMEBUFFER,
                                    GL_COLOR_ATTACHMENT1,
                                    GL_TEXTURE_2D, texs[1], 0)
-        glBlendFunc(1, GL_ONE, GL_ZERO)
 
     def set_draw_mode_tex(self, texs):
 
@@ -1117,11 +1109,16 @@ class MyGLCanvas(glcanvas.GLCanvas):
             glBindVertexArray(0)
 
             self.set_uniform(glUniform1i, 'uisFinal', 0)
+            self.set_uniform(glUniform1i, 'uisSolid', 1)
             glEnable(GL_DEPTH_TEST)
             
 
         if self._hittest_map_update:
             self._im_stored = self.read_data(tag)
+        if MyGLCanvas.offscreen:
+            glBindFramebuffer(GL_FRAMEBUFFER, frame)
+            glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
+        self.set_depth_mask(True)
         self.do_draw_artists(tag,
                              draw_non_solid=False,
                              do_clear_depth=True,
@@ -2529,6 +2526,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
                 del self.frame_list[target]
                 for f in frames:
                     self.frames.remove(f)
+                for b in bufs:
+                    self.bufs.remove(b)
                 make_new = True
         else:
             make_new = True
@@ -2550,8 +2549,10 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         #glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
     def OnWindowDestroy(self, event):
-        if event.GetEventObject() is self and self.resolve_vao is not None:
+        if event.GetEventObject() is self and self.init:
             if self.SetCurrent(MyGLCanvas.context):
-                glDeleteVertexArrays(1, [self.resolve_vao])
-                self.resolve_vao = None
+                self.del_frame()
+                if self.resolve_vao is not None:
+                    glDeleteVertexArrays(1, [self.resolve_vao])
+                    self.resolve_vao = None
         event.Skip()

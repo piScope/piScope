@@ -46,6 +46,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             MyGLCanvas.context = glcanvas.GLContext(self)
         self.Bind(wx.EVT_PAINT, self.OnPaint)
         self.Bind(wx.EVT_SIZE, self.OnSize)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self.OnWindowDestroy)
         self.size = None
         self.frames = []
         self.bufs = []
@@ -130,12 +131,6 @@ class MyGLCanvas(glcanvas.GLCanvas):
             shader.uniform_loc = {}
         self._p_uniform_loc = shader.uniform_loc
         self._p_shader = shader
-
-    def __del__(self):
-        if len(self.frames) > 0:
-            glDeleteFramebuffers(len(frames), self.frames)
-        if len(self.bufs) > 0:
-            glDeleteRenderbuffers(len(bufs), self.bufs)
 
     def start_draw_request(self, artist):
         self._draw_request = artist
@@ -417,7 +412,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             bufs.append(smallbuf)
             frames.append(frame2)
 
-        self.bufs.append(buf)
+        self.bufs.extend(bufs)
         self.frames.extend(frames)
         # self.stcs.append(buf)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
@@ -951,6 +946,10 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         if self._hittest_map_update:
             self._im_stored = self.read_data(tag)
+        if MyGLCanvas.offscreen:
+            glBindFramebuffer(GL_FRAMEBUFFER, frame)
+            glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
+        self.set_depth_mask(True)
         self.do_draw_artists(tag,
                              draw_non_solid=False,
                              do_clear_depth=True,
@@ -2153,6 +2152,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
                 del self.frame_list[target]
                 for f in frames:
                     self.frames.remove(f)
+                for b in bufs:
+                    self.bufs.remove(b)
                 make_new = True
         else:
             make_new = True
@@ -2161,6 +2162,12 @@ class MyGLCanvas(glcanvas.GLCanvas):
             frame, buf, stc, dtex = self.get_newframe(w, h)
             if frame is not None:
                 self.frame_list[target] = (w, h, frame, buf, stc, dtex)
+
+    def OnWindowDestroy(self, event):
+        if event.GetEventObject() is self and self.init:
+            if self.SetCurrent(MyGLCanvas.context):
+                self.del_frame()
+        event.Skip()
 
     def OnDraw(self):
         if self._do_draw_mpl_artists:

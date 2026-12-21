@@ -1167,7 +1167,9 @@ def polygon_2d_to_gl(obj, zs, zdir):
     ArtGL.__init__(obj)
     return obj
 
+
 contour_glclasses = {}
+
 
 def quadcontourset3d_to_gl(obj):
     class ContourSetGLMixIn(ArtGL):
@@ -1201,7 +1203,6 @@ def quadcontourset3d_to_gl(obj):
                     y = v[:, 1]
                     x = np.hstack((x, x[0]))
                     y = np.hstack((y, y[0]))
-
 
                     area = np.sum(x[:-1]*y[1:] - x[1:]*y[:-1])
 
@@ -1250,10 +1251,12 @@ def quadcontourset3d_to_gl(obj):
 
         def split_path(self):
             if len(self._facecolors) > 0:
-                self._split_path(self._facecolors, self._levels, self._3dverts_codes)
+                self._split_path(self._facecolors,
+                                 self._levels, self._3dverts_codes)
 
             else:
-                self._split_path_simple(self._edgecolors, self._levels, self._3dverts_codes)
+                self._split_path_simple(
+                    self._edgecolors, self._levels, self._3dverts_codes)
 
         def update_scalarmappable(self):
             self._fc_need_update = True
@@ -1261,6 +1264,10 @@ def quadcontourset3d_to_gl(obj):
             self._mainclass_.update_scalarmappable(self)
 
             self.split_path()
+
+        def set_alpha(self, value):
+            self._mainclass_.set_alpha(self, value)
+            self.update_scalarmappable()
 
         def check_need_update(self, glcanvas):
             if glcanvas.has_vbo_data(self):
@@ -1271,8 +1278,9 @@ def quadcontourset3d_to_gl(obj):
 
                 if len(self._gl_facecolors) == len(self._gl_pathgroups):
                     if self._fc_need_update:
-                         for x in d:
-                             x['fc'].need_update = True
+                        for x in d:
+                            x['fc'].need_update = True
+
         def reset_need_update(self):
             self._invalidz = False
             self._fc_need_update = False
@@ -1288,6 +1296,7 @@ def quadcontourset3d_to_gl(obj):
                 self._gl_linestyle = '-.'
             else:
                 self._gl_linestyle = ''
+
         @draw_wrap
         def draw(self, renderer):
             if isSupportedRenderer(renderer):
@@ -1302,7 +1311,6 @@ def quadcontourset3d_to_gl(obj):
 
                 gc = renderer.new_gc()
 
-
                 glcanvas.frame_request(self, trans)
                 glcanvas.start_draw_request(self)
 
@@ -1310,20 +1318,20 @@ def quadcontourset3d_to_gl(obj):
 
                 if len(self._gl_facecolors) == len(self._gl_pathgroups):
                     for c, pathg, vcs in zip(self._gl_facecolors, self._gl_pathgroups, self._gl_vcounts):
-                         for path, vc in zip(pathg, vcs):
-                             renderer.gl_draw_path(gc, path.transpose(), trans, rgbFace=c,
-                                                   stencil_test=True,
-                                                   vcounts=vc)
+                        for path, vc in zip(pathg, vcs):
+                            renderer.gl_draw_path(gc, path.transpose(), trans, rgbFace=c,
+                                                  stencil_test=True,
+                                                  vcounts=vc)
                 elif len(self._gl_edgecolors) == len(self._gl_pathgroups):
                     gc.set_linewidth(self.get_linewidth()[0])
                     for c, pathgroup in zip(self._gl_edgecolors, self._gl_pathgroups):
-                         for path in pathgroup:
-                             renderer.gl_draw_path(gc, path.transpose(), trans,
-                                                   rgbEdge=c,
-                                                   stencil_test=True,
-                                                   linestyle=self._gl_linestyle)
+                        for path in pathgroup:
+                            renderer.gl_draw_path(gc, path.transpose(), trans,
+                                                  rgbEdge=c,
+                                                  stencil_test=True,
+                                                  linestyle=self._gl_linestyle)
                 else:
-                    pass # no grapphics in this case (should not come here)
+                    pass  # no grapphics in this case (should not come here)
 
                 glcanvas.end_draw_request()
                 self.reset_need_update()
@@ -1335,16 +1343,16 @@ def quadcontourset3d_to_gl(obj):
             else:
                 QuadContourSet3D(self, renderer)
 
-    pcls  = obj.__class__
+    pcls = obj.__class__
     glclsname = pcls.__name__+'GL'
     if glclsname not in contour_glclasses:
         attrs = {"_invalidz": True,
-                  "_gl_lighting": True,
-                  "_gl_edgecolors": [],
-                  "_gl_facecolors": [],
-                  "_gl_levels": [],
-                  "_gl_linestyle": '',
-                  "do_stencil_test": True,}
+                 "_gl_lighting": True,
+                 "_gl_edgecolors": [],
+                 "_gl_facecolors": [],
+                 "_gl_levels": [],
+                 "_gl_linestyle": '',
+                 "do_stencil_test": True, }
 
         cls = type(glclsname, (ContourSetGLMixIn, pcls,),
                    attrs)
