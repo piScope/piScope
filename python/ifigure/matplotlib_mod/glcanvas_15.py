@@ -120,6 +120,9 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         self._merge_check = 1
 
+        self.resolve_vao = None
+        self.Bind(wx.EVT_WINDOW_DESTROY, self.OnWindowDestroy)
+
     def gc_artist_data(self):
         keys = list(self.artists_data.keys())
         for aa in keys:
@@ -311,14 +314,14 @@ class MyGLCanvas(glcanvas.GLCanvas):
         #
         fs = compile_file('simple_oit' + frag_suffix, GL_FRAGMENT_SHADER)
         vs = compile_file('simple' + vert_suffix, GL_VERTEX_SHADER)
-        vao = glGenVertexArrays(1)
-        glBindVertexArray(vao)
+        self.resolve_vao = glGenVertexArrays(1)
+        glBindVertexArray(self.resolve_vao)
 
         self.shader = shaders.compileProgram(vs, fs)
         glBindFragDataLocation(self.shader, 0, 'FragData0')
         glBindFragDataLocation(self.shader, 1, 'FragData1')
         glLinkProgram(self.shader)
-        glDeleteVertexArrays(1, [vao])
+        # glDeleteVertexArrays(1, [vao])
         # print(glGetProgramInfoLog(self.shader))
         self.select_shader(self.shader)
 
@@ -1041,7 +1044,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
         #    self._no_smooth = False
 
         glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                            GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
 
         #glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
         self.do_draw_artists(tag, do_clear=(0, 0, 0, 0),
@@ -1090,16 +1094,31 @@ class MyGLCanvas(glcanvas.GLCanvas):
             self.set_uniform(glUniform1i, 'uRT0', 1)
             self.set_uniform(glUniform1i, 'uRT1', 2)
 
+            """
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            #glBlendFunc(GL_SRC_ALPHA, GL_ZERO)
-            #glBlendFunc(GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA)
             glDepthMask(GL_FALSE)
             self.set_uniform(glUniform1i, 'uisFinal', 1)
             self._do_depth_test = False
             glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
             self.do_draw_artists(tag, draw_solid=False)
-            self.set_uniform(glUniform1i, 'uisFinal', 0)
+            self.set_uniform(glUniform1i, 'uisFinal', 0) 
             self._do_depth_test = True
+            """
+            glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                                GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+
+            glDisable(GL_DEPTH_TEST)
+            glDepthMask(GL_FALSE)
+            self.set_uniform(glUniform1i, 'uisFinal', 1)
+
+            glBindVertexArray(self.resolve_vao)
+            glDrawArrays(GL_TRIANGLES, 0, 3)
+            glBindVertexArray(0)
+
+            self.set_uniform(glUniform1i, 'uisFinal', 0)
+            glEnable(GL_DEPTH_TEST)
+            
 
         if self._hittest_map_update:
             self._im_stored = self.read_data(tag)
@@ -1322,6 +1341,17 @@ class MyGLCanvas(glcanvas.GLCanvas):
         image = np.frombuffer(
             bytes(data), dtype=np.uint8).reshape(
             him, wim, -1)
+
+        # The framebuffer stores premultiplied RGB. The image renderer
+        # expects straight RGBA, so convert after the framebuffer blit.
+        alpha = image[..., 3]
+        translucent = (alpha > 0) & (alpha < 255)
+        if translucent.any():
+            opacity = alpha[translucent, None].astype(np.uint16)
+            rgb = image[..., :3][translucent].astype(np.uint16)
+            image = image.copy()
+            image[..., :3][translucent] = np.minimum(
+                (rgb * 255 + opacity // 2) // opacity, 255)
 
         # if multisample > 1:
         #glDeleteFramebuffers(1, [frame2])
@@ -2519,3 +2549,9 @@ class MyGLCanvas(glcanvas.GLCanvas):
  #        self.SwapBuffers()
 
         #glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+    def OnWindowDestroy(self, event):
+        if event.GetEventObject() is self and self.resolve_vao is not None:
+            if self.SetCurrent(MyGLCanvas.context):
+                glDeleteVertexArrays(1, [self.resolve_vao])
+                self.resolve_vao = None
+        event.Skip()

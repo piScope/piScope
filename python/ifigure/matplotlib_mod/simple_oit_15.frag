@@ -138,7 +138,10 @@ void main() {
          // Blend Func: GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA
 	 // sqrt in below is my adjustment
 	 // here r is alpha_1*alpha_2*alpha_3.... (products of alphas of transparent layer)
-         FragData0 = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-sqrt(r));
+     // FragData0 = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-sqrt(r));
+         
+     FragData0 = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-r);
+
 	 //gl_FragData[0] = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-sqrt(r));
 	 //gl_FragData[0] = vec4(accum.rgb,  1);
 	 /*
@@ -233,14 +236,12 @@ void main() {
         */
      }
      vec4 vColor = vColor0;
-     vec4 vColor01 = vColor0;
      
      if (uisImage == 1){
          vColor = texture(uImageTex, texCoord.st);
 	 if (vColor[3] == 0){
 	     discard;
 	 }
-	 vColor01[3] = vColor[3];
      }
      
      float isVisible = 0.0;
@@ -382,8 +383,9 @@ void main() {
 	;
 	float weight =  clamp(3e3*pow(z, 3), 1e-2, 3e3)/3e3;
 	//float weight =  1.;
-        FragData1 = vec4(color.rgb * weight, vColor01[3]);
-        FragData0.r = vColor0[3] * weight;
+        float weighted_alpha = color.a * weight;
+        FragData0 = vec4(weighted_alpha, 0.0, 0.0, 0.0);
+        FragData1 = vec4(color.rgb * weighted_alpha, color.a);
 
         //weight = clamp(0.03 / (1e-5 + pow(z*500./ 200, 4.0)), 1e-2, 3e3);
         //gl_FragData[0].r = pow(z, 3);

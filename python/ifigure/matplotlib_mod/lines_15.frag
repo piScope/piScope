@@ -178,4 +178,18 @@ void main() {
      	return;
      }
 
+     // Match the depth weighting of the transparent surface pass.
+     float z = 1.0 - gl_FragCoord.z;
+     if (isFrust == 1){
+        float z_ndc = 2.0 * gl_FragCoord.z - 1.0;
+        float z_eye = 2.0 * nearZ * farZ /
+                      (farZ + nearZ - z_ndc * (farZ - nearZ));
+        z = (farZ - z_eye) / (farZ - nearZ);
+     }
+     float weight = max(pow(clamp(z, 0.0, 1.0), 3.0), 1e-2 / 3e3);
+     vec4 color = FragData0;
+     float weighted_alpha = color.a * weight;
+     FragData0 = vec4(weighted_alpha, 0.0, 0.0, 0.0);
+     FragData1 = vec4(color.rgb * weighted_alpha, color.a);
+
 }

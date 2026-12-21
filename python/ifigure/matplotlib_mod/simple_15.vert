@@ -54,9 +54,18 @@ uniform vec3 uAtlasParam;
 
 uniform int  uUseSolidColor;
 uniform vec4  uColor;
-
+uniform int uisFinal;
 
 void main() {
+    if (uisFinal == 1) {
+        vec2 position = vec2(-1.0, -1.0);
+        if (gl_VertexID == 1)
+            position.x = 3.0;
+        if (gl_VertexID == 2)
+            position.y = 3.0;
+        gl_Position = vec4(position, 0.0, 1.0);
+        return;
+    }
 
     if (uisImage == 1){
         texCoord = inTexCoord;
