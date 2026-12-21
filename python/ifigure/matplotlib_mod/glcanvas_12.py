@@ -647,7 +647,6 @@ class MyGLCanvas(glcanvas.GLCanvas):
             glFramebufferTexture2D(GL_FRAMEBUFFER,
                                    GL_COLOR_ATTACHMENT1,
                                    GL_TEXTURE_2D, texs[1], 0)
-        glBlendFunc(1, GL_ONE, GL_ZERO)
 
     def set_draw_mode_tex(self, texs):
 
@@ -880,7 +879,8 @@ class MyGLCanvas(glcanvas.GLCanvas):
         #    self._no_smooth = False
 
         glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                            GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
 
         #glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
         self.do_draw_artists(tag, do_clear=(0, 0, 0, 0),
@@ -938,16 +938,16 @@ class MyGLCanvas(glcanvas.GLCanvas):
             self.set_uniform(glUniform1i, 'uRT0', 1)
             self.set_uniform(glUniform1i, 'uRT1', 2)
 
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            #glBlendFunc(GL_SRC_ALPHA, GL_ZERO)
-            #glBlendFunc(GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA)
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                                GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+            glDisable(GL_DEPTH_TEST)
             glDepthMask(GL_FALSE)
             self.set_uniform(glUniform1i, 'uisFinal', 1)
-            self._do_depth_test = False
             glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
-            self.do_draw_artists(tag, draw_solid=False)
+            glRecti(-1, -1, 1, 1)
             self.set_uniform(glUniform1i, 'uisFinal', 0)
-            self._do_depth_test = True
+            self.set_uniform(glUniform1i, 'uisSolid', 1)
+            glEnable(GL_DEPTH_TEST)
 
         if self._hittest_map_update:
             self._im_stored = self.read_data(tag)
@@ -1170,6 +1170,16 @@ class MyGLCanvas(glcanvas.GLCanvas):
         image = np.frombuffer(
             bytes(data), dtype=np.uint8).reshape(
             him, wim, -1)
+
+        # Convert premultiplied framebuffer RGB after downsampling.
+        alpha = image[..., 3]
+        translucent = (alpha > 0) & (alpha < 255)
+        if translucent.any():
+            opacity = alpha[translucent, None].astype(np.uint16)
+            rgb = image[..., :3][translucent].astype(np.uint16)
+            image = image.copy()
+            image[..., :3][translucent] = np.minimum(
+                (rgb * 255 + opacity // 2) // opacity, 255)
 
         glReadBuffer(GL_NONE)
         if self._hittest_map_update:

@@ -42,11 +42,16 @@ uniform float uShadowMinZ;
 
 uniform int uisImage;
 uniform int uisAtlas;
+uniform int uisFinal;
 uniform int uLineStyle;
 uniform int uUseArrayID;
 uniform vec3 uAtlasParam;
 
 void main() {
+    if (uisFinal == 1){
+        gl_Position = gl_Vertex;
+        return;
+    }
 
     if (uisImage == 1){
         gl_TexCoord[0] = gl_MultiTexCoord0;

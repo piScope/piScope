@@ -129,17 +129,12 @@ void main() {
      }
      
      if (uisFinal == 1){
-         vec4 accum = texture2D(uRT1, vec2(gl_FragCoord.xy/uSCSize.xy));
-	 float r = accum.a;
-         float count = texture2D(uRT0, vec2(gl_FragCoord.xy/uSCSize.xy)).g;
-         float rrr = texture2D(uRT0, vec2(gl_FragCoord.xy/uSCSize.xy)).r;	 	 
-         // Blend Func: GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA
-	 // sqrt in below is my adjustment
-	 // here r is alpha_1*alpha_2*alpha_3.... (products of alphas of transparent layer)
-         gl_FragData[0] = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-sqrt(r));
-	 //gl_FragData[0] = vec4(accum.rgb / clamp(rrr, 1e-4, 5e4),  1-sqrt(r));
-	 //gl_FragData[0] = vec4(accum.rgb,  1);
-	 return;
+         vec2 uv = gl_FragCoord.xy / vec2(uSCSize);
+         vec4 accum = texture2D(uRT1, uv);
+         float weighted_alpha = texture2D(uRT0, uv).r;
+         gl_FragData[0] = vec4(accum.rgb / max(weighted_alpha, 1e-4),
+                               1.0 - accum.a);
+         return;
      }
      if (uisAtlas == 1){
          float data = length(vec2(atlas_data[0]*uAtlasParam[1], 
@@ -218,14 +213,12 @@ void main() {
         */
      }
      vec4 vColor = vColor0;
-     vec4 vColor01 = vColor0;
      
      if (uisImage == 1){
          vColor = texture2D(uImageTex, gl_TexCoord[0].st);
 	 if (vColor[3] == 0){
 	     discard;
 	 }
-	 vColor01[3] = vColor[3];
      }
      
      float isVisible = 0.0;
@@ -352,8 +345,9 @@ void main() {
 	;
 	float weight =  clamp(3e3*pow(z, 3), 1e-2, 3e3)/3e3;
 	//float weight =  1.;
-        gl_FragData[1] = vec4(color.rgb * weight, vColor01[3]);
-        gl_FragData[0].r = vColor0[3] * weight;
+        float weighted_alpha = color.a * weight;
+        gl_FragData[0] = vec4(weighted_alpha, 0.0, 0.0, 0.0);
+        gl_FragData[1] = vec4(color.rgb * weighted_alpha, color.a);
 
         //weight = clamp(0.03 / (1e-5 + pow(z*500./ 200, 4.0)), 1e-2, 3e3);
         //gl_FragData[0].r = pow(z, 3);
