@@ -920,6 +920,19 @@ class ifigure_canvas_draghandler_zoom(draghandler_base2,
             return
 
         canvas = self.panel
+        if figaxes.get_3d() and ax._zoom_by_view:
+            corners = ax.transAxes.inverted().transform(
+                [(st_event.x, st_event.y), (evt.x, evt.y)])
+            center = corners.mean(axis=0)
+            scale = 1 / max(*np.abs(corners[1] - corners[0]), 0.05)
+            viewport_center = np.array([0.5, 0.5])
+            if canvas.toolbar.zoom_up_down == 'down':
+                canvas.record_view_zoom(ax, 1 / scale, viewport_center, center)
+            else:
+                canvas.record_view_zoom(ax, scale, center, viewport_center)
+            self.expand_dir = 'both'
+            return
+
         range_data = {}
         extra_actions = None
 
@@ -1133,7 +1146,12 @@ class ifigure_popup(wx.Menu):
                 menus.extend(
                     parent.GetTopLevelParent().extra_canvas_range_menu())
             try:
-                if parent.axes_selection().figobj.get_3d():
+                axes = parent.axes_selection()
+                if axes.figobj.get_3d():
+                    frustum = axes._use_frustum
+                    zoom_by_view = axes._zoom_by_view
+                    clipping = bool(axes._use_clip & 1)
+                    equal_aspect = axes.figobj.getp('aspect') == 'equal'
                     menus.extend([
                         ('+3D view', None, None),
                         ('XY plane', self.on3DXY, None),
@@ -1143,38 +1161,46 @@ class ifigure_popup(wx.Menu):
                         ('Rotate -90', self.on3D_Rot90, None),
                         ('Flip', self.on3DUpDown, None),
                         ('Default view', self.on3DDefaultView, None),
-                        ('---', None, None), ])
-                    if parent.axes_selection()._use_frustum:
-                        menus.append(('Use ortho', self.on3DOrtho, None))
-                    else:
-                        menus.append(('Use frustum', self.on3DFrustum, None))
+                        ('---', None, None),
+                        ('+Perspective', None, None),
+                        (('^' if frustum else '*') + 'Frustum',
+                         self.on3DFrustum, None),
+                        (('*' if frustum else '^') + 'Ortho',
+                         self.on3DOrtho, None),
+                        ('!', None, None),
+                        ('+Zoom by', None, None),
+                        (('*' if zoom_by_view else '^') + 'Range',
+                         self.on3DRangeZoom, None),
+                        (('^' if zoom_by_view else '*') + 'View',
+                         self.on3DViewZoom, None),
+                        ('!', None, None),
+                        ('+Clipping', None, None),
+                        (('^' if clipping else '*') + 'On',
+                         self.on3DClipOn, None),
+                        (('*' if clipping else '^') + 'Off',
+                         self.on3DClipOff, None),
+                        ('!', None, None),
+                        ('+Aspect', None, None),
+                        (('^' if equal_aspect else '*') + 'Equal',
+                         self.on3DEqualAspect, None),
+                        (('*' if equal_aspect else '^') + 'Auto',
+                         self.on3DAutoAspect, None),
+                        ('!', None, None),
+                    ])
 
-                    if parent.axes_selection()._use_clip & 1:
-                        menus.append(('Clip off', self.on3DClipOff, None))
+                    if axes._use_clip & 2:
+                        menus.append(
+                            ('Hide Cutplane', self.on3DCutPlaneOff, None))
                     else:
-                        menus.append(('Clip on', self.on3DClipOn, None))
+                        menus.append(
+                            ('Use Cutplane', self.on3DCutPlaneOn, None))
 
-                    if parent.axes_selection()._use_clip & 2:
+                    if axes._show_3d_axes:
                         menus.append(
-                            ('CutPlane off', self.on3DCutPlaneOff, None))
+                            ('Hide Axis Arrows', self.on3DAxesIconOff, None))
                     else:
                         menus.append(
-                            ('CutPlane on', self.on3DCutPlaneOn, None))
-
-                    if parent.axes_selection()._show_3d_axes:
-                        menus.append(
-                            ('Hide axes icon', self.on3DAxesIconOff, None))
-                    else:
-                        menus.append(
-                            ('Show axes icon', self.on3DAxesIconOn, None))
-
-                    if (parent.axes_selection().figobj.getp('aspect') ==
-                            'equal'):
-                        menus.append(('Auto aspect', self.on3DAutoAspect,
-                                      None))
-                    else:
-                        menus.append(('Equal aspect', self.on3DEqualAspect,
-                                      None))
+                            ('Show Axis Arrows', self.on3DAxesIconOn, None))
                     if len(parent.selection) == 1:
                         method = parent.selection[0]().figobj.onSetRotCenter
                         menus.append(('Set rotation center', method, None))
@@ -1302,6 +1328,12 @@ class ifigure_popup(wx.Menu):
     def on3DFrustum(self, e):
         canvas = e.GetEventObject()
         canvas.GetTopLevelParent().view('frustum')
+
+    def on3DRangeZoom(self, e):
+        e.GetEventObject().GetTopLevelParent().view('rangezoom')
+
+    def on3DViewZoom(self, e):
+        e.GetEventObject().GetTopLevelParent().view('viewzoom')
 
     def on3DEqualAspect(self, e):
         canvas = e.GetEventObject()
@@ -2839,6 +2871,17 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
         if set_pmode:
             wx.CallLater(2, self.set_pmode)
 
+    def record_view_zoom(self, axes, scale, source, destination):
+        window = self.GetTopLevelParent()
+        history = GlobalHistory().get_history(window)
+        # Compose rapid wheel events with any zoom already queued for undo.
+        history.flush_entry()
+        value = axes.calc_view_zoom(scale, source, destination)
+        if value == axes.get_view_zoom():
+            return
+        action = UndoRedoArtistProperty(axes, 'view_zoom', value)
+        history.make_entry([action], menu_name='3D view zoom')
+
     def on_mouse_wheel(self, event):
         if (self.toolbar.mode != 'zoom' and
             self.toolbar.mode != 'pan' and
@@ -2850,6 +2893,14 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
         if axes.figobj is None:
             return
         if not axes.figobj.get_3d():
+            return
+
+        if axes._zoom_by_view:
+            if not event['end']:
+                point = axes.transAxes.inverted().transform(
+                    (event['x'], event['y']))
+                scale = 1 / 0.95 if event['direction'] else 0.95
+                self.record_view_zoom(axes, scale, point, point)
             return
 
         if event['start']:
@@ -3068,7 +3119,12 @@ class ifigure_canvas(wx.Panel, RangeRequestMaker):
                         requests[ax.figobj][1][1][1] = False
                         requests[ax.figobj][2][1][1] = False
                 requests = self.expand_requests(requests)
-                self.send_range_action(requests, 'range')
+                extra_actions = None
+                if ax.figobj.get_3d():
+                    extra_actions = [UndoRedoArtistProperty(
+                        ax, 'view_zoom', (1.0, 0.0, 0.0))]
+                self.send_range_action(
+                    requests, 'range', extra_actions=extra_actions)
 
     def refresh_hl_fast(self, alist=None):
         self.draw_artist(alist=alist)

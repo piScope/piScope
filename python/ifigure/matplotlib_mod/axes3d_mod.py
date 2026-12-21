@@ -218,6 +218,7 @@ class ArtGLHighlight(FigureImage):
 
 class Axes3DMod(Axes3D):
     pan_sensitivity = 5
+    max_view_zoom = 2000.0
 
     def __init__(self, *args, **kargs):
         self._nomargin_mode = False
@@ -252,6 +253,8 @@ class Axes3DMod(Axes3D):
         self._ignore_screen_aspect_ratio = True
         self._gl_scale = 1.0
         self._gl_scale_accum = 1.0
+        self._zoom_by_view = False
+        self._view_zoom = (1.0, 0.0, 0.0)
         self._gl_rot_center = np.array([0., 0., 0.])
         self._gl_use_rot_center = False
         self._zoom_btn = []
@@ -554,6 +557,38 @@ class Axes3DMod(Axes3D):
 
     def _on_move_done(self):
         get_glcanvas()._hittest_map_update = True
+
+    def get_view_zoom(self):
+        return self._view_zoom
+
+    def set_view_zoom(self, value):
+        self._view_zoom = tuple(value)
+        if self.figobj is not None:
+            self.figobj.set_bmp_update(False)
+
+    def calc_view_zoom(self, scale, source, destination):
+        old_scale, x, y = self._view_zoom
+        if scale > 1 and old_scale >= self.max_view_zoom:
+            return self._view_zoom
+        new_scale = min(scale * old_scale, self.max_view_zoom)
+        effective_scale = new_scale / old_scale
+        offset = effective_scale * (np.array([x, y]) - source) + destination
+        return (new_scale, *offset)
+
+    def get_view_zoom_matrix(self, origin, span):
+        # Convert the zoom from axes fractions to projection coordinates.
+        scale, x, y = self._view_zoom
+        matrix = np.eye(4)
+        matrix[0, 0] = matrix[1, 1] = scale
+        matrix[:2, 3] = (1 - scale) * origin + np.array([x, y]) * span
+        return matrix
+
+    def get_gl_view_zoom_matrix(self):
+        from .art3d_gl import frame_range
+
+        lower, upper = np.asarray(frame_range).reshape(2, 2)
+        span = 2 / (upper - lower)
+        return self.get_view_zoom_matrix(-1 - lower * span, span)
 
     def calc_range_change_zoom3d(self, xdata, ydata, sxdata, sydata, updown):
         # this is to debug this method...
@@ -1335,6 +1370,12 @@ class Axes3DMod(Axes3D):
         M0 = np.dot(viewM, worldM)
         M = np.dot(perspM, M0)
 
+        self._matrix_cache_unzoomed = M
+        if self._view_zoom != (1.0, 0.0, 0.0):
+            lower, upper = self.transData.inverted().transform(
+                self.transAxes.transform([[0, 0], [1, 1]]))
+            zoom = self.get_view_zoom_matrix(lower, upper - lower)
+            M = zoom @ M
         self._matrix_cache_combined = M
         # perspM is used to draw Axes,,,
         return worldM, viewM, perspM, E, R, V, self.dist
@@ -1379,7 +1420,8 @@ class Axes3DMod(Axes3D):
         # dd is the screen space move I want to make
         dd = np.array([-x1 + x0, -y1 + y0])
 
-        center_move = self._screen_move_to_3d_move(dd)
+        center_move = self._screen_move_to_3d_move(
+            dd, projection=self._matrix_cache_unzoomed)
         base = vmid + center_move
 
         dds = np.array([-x0s + x1s, -y0s + y1s])
@@ -1397,7 +1439,7 @@ class Axes3DMod(Axes3D):
         self._3d_axes_icon = None
 
     def draw_3d_axes(self):
-        M = self._matrix_cache_combined
+        M = self._matrix_cache_unzoomed
         # M = self.get_proj()
 
         def ptf2(x, dx):
@@ -1656,7 +1698,7 @@ class Axes3DMod(Axes3D):
 
         return val
 
-    def _screen_move_to_3d_move(self, delta_in_axesnorm):
+    def _screen_move_to_3d_move(self, delta_in_axesnorm, projection=None):
         #
         # compute the linear transformation in 3D,
         # which causes the transformation given by dd (axes normal coords)
@@ -1671,7 +1713,7 @@ class Axes3DMod(Axes3D):
         vmid = (vmax + vmin) / 2.0
         midx, midy, midz = vmid
 
-        M = self._matrix_cache_combined
+        M = self._matrix_cache_combined if projection is None else projection
 
         def vec2sc(vec):
             x = np.dot(M, (vec[0], vec[1], vec[2], 1))

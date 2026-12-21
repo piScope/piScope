@@ -1707,7 +1707,10 @@ class BookViewerInteractive(object):
             elif args[0] == 'default':
                 ax.elev, ax.azim = 30, -60
                 ax._upvec = np.array([0, 0, 1])
+                ax.set_view_zoom((1.0, 0.0, 0.0))
                 fig_axes.set_bmp_update(False)
+            elif args[0] in ('rangezoom', 'viewzoom'):
+                ax._zoom_by_view = args[0] == 'viewzoom'
             elif args[0] == '90':
                 ax.rotate_view_90deg(True)
                 fig_axes.set_bmp_update(False)

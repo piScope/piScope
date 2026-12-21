@@ -1136,7 +1136,7 @@ class FigPlotGL(GLCompound, FigPlot):
         array_idx = self.getvar('array_idx')
 
         if array_idx is not None and len(sel) > 0:
-            idx = np.in1d(array_idx, sel)
+            idx = np.isin(np.ravel(array_idx), sel)
             vv = np.vstack((x[idx], y[idx], z[idx])).transpose()
             cc = np.mean(vv, 0)
         else:

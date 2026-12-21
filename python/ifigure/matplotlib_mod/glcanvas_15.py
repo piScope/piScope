@@ -738,6 +738,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
                 self.set_uniform(glUniform1i, 'uUseShadowMap', 1)
 
             self.projM, minZ, maxZ = self.prepare_proj_matrix()
+            projection = self._view_zoom_matrix @ self.projM
 
             glViewport(0, 0, w, h)
 
@@ -751,7 +752,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             self.set_uniform(glUniformMatrix4fv, 'uViewM', 1, GL_TRUE,
                              self.M[1])
             self.set_uniform(glUniformMatrix4fv, 'uProjM',
-                             1, GL_TRUE, self.projM)
+                             1, GL_TRUE, projection)
 
             tmp = np.dot(self.M[1], self.M[0])[:3, :3]
             normM = np.linalg.inv(tmp).transpose()
@@ -770,7 +771,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             self.set_uniform(glUniform1i, 'uUseClip', self._use_clip)
 
             M = np.dot(self.M[1], self.M[0])  # viewM * worldM
-            M = np.dot(self.projM, M)  # projM * viewM * worldM
+            M = np.dot(projection, M)  # projM * viewM * worldM
             self.draw_M = M
             if self._alpha_blend:
                 glEnable(GL_BLEND)
@@ -983,6 +984,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
 
         self.M = tag._matrix_cache
         self.M_extra = tag._matrix_cache_extra
+        self._view_zoom_matrix = tag.get_gl_view_zoom_matrix()
         # glPushMatrix()
         self.set_uniform(glUniform1i, 'uisSolid', 1)
         if self._use_shadow_map:
@@ -1119,6 +1121,7 @@ class MyGLCanvas(glcanvas.GLCanvas):
             glBindFramebuffer(GL_FRAMEBUFFER, frame)
             glDrawBuffers(1, [GL_COLOR_ATTACHMENT0])
         self.set_depth_mask(True)
+        self.set_uniform(glUniformMatrix4fv, 'uProjM', 1, GL_TRUE, self.projM)
         self.do_draw_artists(tag,
                              draw_non_solid=False,
                              do_clear_depth=True,

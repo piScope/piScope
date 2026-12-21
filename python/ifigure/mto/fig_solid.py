@@ -545,7 +545,7 @@ class FigSolid(GLCompound, FigObj, XUser, YUser, ZUser, CUser):
 
         kwargs = {}
         arr = self.getvar('array_idx')
-        kwargs['array_idx'] = arr[np.in1d(arr, cmp)]
+        kwargs['array_idx'] = arr[np.isin(arr, cmp)]
         if cdata is None:
             kwargs['cz'] = False
         else:

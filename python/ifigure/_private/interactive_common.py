@@ -726,6 +726,8 @@ _RAW_DOCS = {
            view('default')
            view('frustum')
            view('ortho')
+           view('rangezoom')  # zoom by changing X/Y/Z limits (default)
+           view('viewzoom')   # magnify the view without changing limits
            view('updown')
            view('equal')   # equal aspect ratio
            view('auto')    # auto aspect ratio
