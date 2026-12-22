@@ -242,7 +242,8 @@ def dispatch(targets, name, args, kwargs, mode, state, reference=None):
     if state is None:
         state = targets.empty_state()
     if state['generation'] != targets.generation:
-        if fixed and name not in ('figure', 'figures', 'get_figure', 'aviewer'):
+        if fixed and name not in ('figure', 'waveviewer', 'videoviewer',
+                                  'figures', 'get_figure', 'aviewer'):
             raise RuntimeError('Project was replaced; select a figure before plotting')
         state = targets.empty_state()
     args, kwargs = targets.decode(args), targets.decode(kwargs)
@@ -254,8 +255,8 @@ def dispatch(targets, name, args, kwargs, mode, state, reference=None):
         viewer = targets.get_figure(*args, **kwargs)
         targets.select(state, viewer, default=False)
         return viewer, state
-    if name == 'figure' and reference is None:
-        viewer = backend.figure(*args, **kwargs)
+    if name in ('figure', 'waveviewer', 'videoviewer') and reference is None:
+        viewer = getattr(backend, name)(*args, **kwargs)
         if viewer is None:
             raise RuntimeError('Could not select the requested figure')
         targets.select(state, viewer, refresh=True)

@@ -198,19 +198,24 @@ class WaveViewer(VideoBookPlayer):
 
     @allow_interactive_call
     def quiver(self, *args, **kwargs):
+        vector_index = 0 if len(args) in (2, 3) else 2
+        complex_u, complex_v = args[vector_index:vector_index+2]
+        is_complex = np.iscomplexobj(complex_u) or np.iscomplexobj(complex_v)
+        if is_complex:
+            # Capture phasors before argument conversion strips zero imaginary parts.
+            complex_u, complex_v = np.asarray(complex_u), np.asarray(complex_v)
+            args = list(args)
+            args[vector_index:vector_index+2] = (complex_u.real, complex_v.real)
         try:
             o = FigQuiver(*args, **kwargs)
         except ValueError as x:
             print(x.message)
             return
-        if o.getvar('u').dtype.name.startswith('complex'):
+        if is_complex:
+            o.setvar('complex_u', complex_u)
+            o.setvar('complex_v', complex_v)
             convert_figobj(o)
             self.add_video_obj(o)
-            o.setvar('complex_u', o.getvar('u'))
-            o.setvar('complex_v', o.
-                     getvar('v'))
-            o.setvar('u', o.getvar('u').real)
-            o.setvar('v', o.getvar('v').real)
         return o
 
     # @allow_interactive_call
