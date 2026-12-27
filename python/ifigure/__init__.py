@@ -1,4 +1,4 @@
-__version__ = '26.12.16'
+__version__ = '26.12.21'
 
 _noapp = True   # indicate if it is insdie piScope application
 

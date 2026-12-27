@@ -450,7 +450,7 @@ class FigSolid(GLCompound, FigObj, XUser, YUser, ZUser, CUser):
 
         else:
             if np.iscomplexobj(cdata):
-                tmp = np.max(np.abs(cdata))
+                tmp = np.nanmax(np.abs(cdata))
                 crange = self._update_range(crange,
                                             (-tmp, tmp))
 
