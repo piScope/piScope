@@ -12,14 +12,14 @@ import ifigure.widgets.dialog as dialog
 from ifigure.widgets.undo_redo_history import GlobalHistory
 from ifigure.widgets.undo_redo_history import UndoRedoArtistProperty, UndoRedoFigobjProperty, UndoRedoFigobjMethod
 
-from ifigure.utils.wx3to4 import image_GetAlpha, image_SetAlpha, image_SetOptionInt, evt_GetPosition, wxEmptyImage, wxStockCursor, wxCursorFromImage
+from ifigure.utils.widget_cscheme import bitmap_for_dark_background
 
 
 def make_bitmap_with_bluebox(bitmap):
     # second bitmap has blue box around it
     h, w = bitmap.GetSize()
     image = bitmap.ConvertToImage()
-    alpha = np.frombuffer(bytes(image_GetAlpha(image)),
+    alpha = np.frombuffer(bytes(image.GetAlpha()),
                           dtype=np.uint8).reshape(w, h, -1)
     array = np.frombuffer(bytes(image.GetData()), dtype=np.uint8)
     array = array.copy()
@@ -54,9 +54,9 @@ def make_bitmap_with_bluebox(bitmap):
     alpha[1, -2] = 127
     alpha[-2, 1] = 127
     alpha[-2, -2] = 127
-    image = wxEmptyImage(h, w)
+    image = wx.Image(h, w)
     image.SetData(array.tobytes())
-    image_SetAlpha(image, alpha)
+    image.SetAlpha(alpha.tobytes())
     bitmap2 = image.ConvertToBitmap()
 
     return bitmap2
@@ -155,10 +155,29 @@ class FakeEvent(object):
 
 
 class ButtonInfo(bp.ButtonInfo):
-    def __init__(self, *args, **kwargs):
-        bp.ButtonInfo.__init__(self, *args, **kwargs)
+    def __init__(self, parent, id, bitmap):
+        super().__init__(parent, id, bitmap)
         self.use_in_2d_menu = True
         self.use_in_3d_menu = True
+        self.bitmap1 = bitmap
+        self.bitmap2 = make_bitmap_with_bluebox(bitmap)
+        self._light_bitmaps = (self.bitmap1, self.bitmap2, self.GetBitmap("Disabled"))
+        self._dark_bitmaps = None
+        self._selected_bitmap = False
+
+    def SetBitmap(self, bmp, status="Normal"):
+        if status == "Normal":
+            self._selected_bitmap = bmp is self.bitmap2
+        super().SetBitmap(bmp, status)
+
+    def set_bitmap_appearance(self, dark):
+        if dark and self._dark_bitmaps is None:
+            normal, selected = map(bitmap_for_dark_background, self._light_bitmaps[:2])
+            self._dark_bitmaps = (normal, selected, bp.MakeDisabledBitmap(normal))
+        bitmaps = self._dark_bitmaps if dark else self._light_bitmaps
+        self.bitmap1, self.bitmap2, disabled = bitmaps
+        super().SetBitmap(self.bitmap2 if self._selected_bitmap else self.bitmap1)
+        super().SetBitmap(disabled, "Disabled")
 
     def GetBestSize(self):
         size = self.GetBitmap().GetSize()
@@ -198,6 +217,7 @@ class navibar(ButtonPanel):
         self.ptype = ''   # palette type ('pmode', 'amode')
         self.rotmode = False
         self.three_d_bar = False
+        self._dark_icons = wx.SystemSettings.GetAppearance().IsDark()
 
         self.p1_btns = {'std2d': self.make_button_group(self, btasks1_std2d),
                         'std3d': self.make_button_group(self, btasks1_std3d), }
@@ -245,18 +265,23 @@ class navibar(ButtonPanel):
 
     def custom_recolor(self):
         """
-        Keep the toolbar's fixed-color bitmaps readable in dark appearance.
+        Apply the current appearance to the toolbar and its button bitmaps.
         """
+        self._dark_icons = wx.SystemSettings.GetAppearance().IsDark()
         art = bp.BPArt(self.GetStyle())
-        if wx.SystemSettings.GetAppearance().IsDark():
-            # The toolbar bitmaps were drawn for a light background.
-            art.SetColour(bp.BP_BACKGROUND_COLOUR, wx.Colour(245, 245, 245))
-            border = wx.Colour(215, 215, 215)
+        if self._dark_icons:
+            art.SetColour(bp.BP_BACKGROUND_COLOUR, wx.Colour(37, 37, 37))
+            border = wx.Colour(75, 75, 75)
             art.SetColour(bp.BP_BORDER_COLOUR, border)
             art.SetColour(bp.BP_SEPARATOR_COLOUR, border)
-            art.SetColour(bp.BP_TEXT_COLOUR, wx.BLACK)
-            art.SetColour(bp.BP_BUTTONTEXT_COLOUR, wx.BLACK)
-            art.SetColour(bp.BP_BUTTONTEXT_INACTIVE_COLOUR, wx.Colour(110, 110, 110))
+            art.SetColour(bp.BP_SELECTION_BRUSH_COLOUR, wx.Colour(55, 55, 55))
+            art.SetColour(bp.BP_TEXT_COLOUR,
+                          wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNTEXT))
+
+        for group in (self.p0, self.p2, self.p3, *self.p1_btns.values()):
+            for button in group:
+                if isinstance(button, ButtonInfo):
+                    button.set_bitmap_appearance(self._dark_icons)
         self.SetBPArt(art)
 
     @property
@@ -361,23 +386,22 @@ class navibar(ButtonPanel):
                 if im.HasAlpha():
                     im.ConvertAlphaToMask()
                 if btask in hotspot:
-                    image_SetOptionInt(
-                        im, wx.IMAGE_OPTION_CUR_HOTSPOT_X, hotspot[btask][0])
-                    image_SetOptionInt(
-                        im, wx.IMAGE_OPTION_CUR_HOTSPOT_Y, hotspot[btask][1])
-                crs = wxCursorFromImage(im)
+                    im.SetOption(
+                        wx.IMAGE_OPTION_CUR_HOTSPOT_X, hotspot[btask][0])
+                    im.SetOption(
+                        wx.IMAGE_OPTION_CUR_HOTSPOT_Y, hotspot[btask][1])
+                crs = wx.Cursor(im)
             elif icon[-3:] == 'bmp':
                 im = wx.Image(path, wx.BITMAP_TYPE_BMP)
                 image = im.ConvertToBitmap()
                 if im.HasAlpha():
                     im.ConvertAlphaToMask()
-                crs = wxCursorFromImage(im)
+                crs = wx.Cursor(im)
 
             btnl = ButtonInfo(self, wx.ID_ANY, image)
+            btnl.set_bitmap_appearance(self._dark_icons)
             btnl.custom_cursor = crs
             btnl.btask = btask
-            btnl.bitmap1 = image
-            btnl.bitmap2 = make_bitmap_with_bluebox(image)
             btnl.tg = tg
             if hint != '':
                 btnl.SetShortHelp(hint)
@@ -403,7 +427,7 @@ class navibar(ButtonPanel):
                 self.ToggleZoomMenu()
 
     def OnRightUp(self, evt):
-        ret = self.HitTest(evt_GetPosition(evt))
+        ret = self.HitTest(evt.GetPosition())
         if ret[0] == wx.NOT_FOUND:
             return super(navibar, self).OnLeftUp(evt)
 
@@ -420,7 +444,7 @@ class navibar(ButtonPanel):
             self.ToggleGridRight(evt)
 
     def OnLeftUp(self, evt):
-        ret = self.HitTest(evt_GetPosition(evt))
+        ret = self.HitTest(evt.GetPosition())
         if ret[0] == wx.NOT_FOUND:
             return super(navibar, self).OnLeftUp(evt)
 
@@ -519,14 +543,14 @@ class navibar(ButtonPanel):
                 p.SetToggled(False)
 
         p = btnl
-        sc = wxStockCursor(wx.CURSOR_WAIT)
+        sc = wx.Cursor(wx.CURSOR_WAIT)
         self.GetParent().canvas.SetCursor(p.custom_cursor)
 #        print 'changing cursor'
         #
 
     def ExitInsertMode(self):
         #        print 'exiting insert mode'
-        sc = wxStockCursor(wx.CURSOR_DEFAULT)
+        sc = wx.Cursor(wx.CURSOR_DEFAULT)
         self.GetParent().canvas.SetCursor(sc)
         self.mode = ''
         self.SetAMode()
@@ -576,7 +600,7 @@ class navibar(ButtonPanel):
         self.DoLayout()
         self.ptype = 'amode'
         self.GetParent()._show_cursor = False
-        sc = wxStockCursor(wx.CURSOR_DEFAULT)
+        sc = wx.Cursor(wx.CURSOR_DEFAULT)
         self.GetParent().canvas.SetCursor(sc)
 
     def SetPMode(self, skip_sc=False):
@@ -626,7 +650,7 @@ class navibar(ButtonPanel):
         self.mode = ''
         self.GetParent()._show_cursor = False
         if not skip_sc:
-            sc = wxStockCursor(wx.CURSOR_DEFAULT)
+            sc = wx.Cursor(wx.CURSOR_DEFAULT)
             self.GetParent().canvas.SetCursor(sc)
 
     def _set_bitmap2(self, array, index):
@@ -730,7 +754,7 @@ class navibar(ButtonPanel):
         self.DoLayout()
         self.mode = 'cursor'
         self.GetParent()._show_cursor = True
-        sc = wxStockCursor(wx.CURSOR_DEFAULT)
+        sc = wx.Cursor(wx.CURSOR_DEFAULT)
         self.GetParent().canvas.SetCursor(sc)
         self.GetParent().exit_layout_mode()  # just in case...
 
@@ -879,7 +903,7 @@ class navibar(ButtonPanel):
         menus[idx][0] = '^' + menus[idx][0]
 
         cbook.BuildPopUpMenu(m, menus)
-        x, y = evt_GetPosition(evt)
+        x, y = evt.GetPosition()
         self.PopupMenu(m, [x, y])
         m.Destroy()
 
@@ -898,7 +922,7 @@ class navibar(ButtonPanel):
 
         menus[idx][0] = '^' + menus[idx][0]
         cbook.BuildPopUpMenu(m, menus)
-        x, y = evt_GetPosition(evt)
+        x, y = evt.GetPosition()
         self.PopupMenu(m, [x, y])
         m.Destroy()
 
@@ -939,7 +963,7 @@ class navibar(ButtonPanel):
             ['X', grid_x, None],
             ['Y', grid_y, None], ]
         cbook.BuildPopUpMenu(m, menus)
-        x, y = evt_GetPosition(evt)
+        x, y = evt.GetPosition()
         self.PopupMenu(m, [x, y])
         m.Destroy()
 
