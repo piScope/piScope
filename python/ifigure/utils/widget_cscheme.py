@@ -29,7 +29,7 @@ def _apply_schemes(window, colours, include_custom):
             _apply_schemes(child, colours, include_custom)
 
 
-def set_scheme_tree(window: wx.Window, cscheme: str = "all"):
+def set_scheme_tree(window: wx.Window, cscheme: str = "all") -> None:
     """
     Apply the selected background schemes to a widget tree.
     """
@@ -41,7 +41,7 @@ def set_scheme_tree(window: wx.Window, cscheme: str = "all"):
     _apply_schemes(window, colours, cscheme == "all")
 
 
-def bitmap_for_dark_background(bitmap):
+def bitmap_for_dark_background(bitmap: wx.Bitmap) -> wx.Bitmap:
     """
     Adapt an icon bitmap for a dark background while preserving its transparency.
     """
