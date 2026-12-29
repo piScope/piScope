@@ -237,6 +237,7 @@ class piScopeSTC(PythonCompletionSyntaxMixin, stc.StyledTextCtrl):
         self.CmdKeyAssign(ord('F'), stc.STC_SCMOD_CTRL, stc.STC_CMD_CHARRIGHT)
         self.CmdKeyAssign(ord('B'), stc.STC_SCMOD_CTRL, stc.STC_CMD_CHARLEFT)
 
+        self.CScheme = "custom"
         self.set_syntax(syntax=syntax)
 
         self.SetKeyWords(0, " ".join(keyword.kwlist))
@@ -371,8 +372,6 @@ class piScopeSTC(PythonCompletionSyntaxMixin, stc.StyledTextCtrl):
         if hasattr(stc, "STC_POPUP_NEVER"):
             self.UsePopUp(stc.STC_POPUP_NEVER)
 
-        self.SetCaretForeground("BLUE")
-
         # register some images for use in the AutoComplete box.
         self.RegisterImage(1, images.Smiles.GetBitmap())
         self.RegisterImage(2,
@@ -426,23 +425,15 @@ class piScopeSTC(PythonCompletionSyntaxMixin, stc.StyledTextCtrl):
 
     def set_syntax(self, syntax='python'):
         # print 'setting to ' + syntax
-        self.reset_style()
         self._syntax = syntax
         if syntax == 'python':
             self.SetLexer(stc.STC_LEX_PYTHON)
-            set_python_style(self)
-        elif syntax == 'c':
+        elif syntax in ('c', 'c++'):
             self.SetLexer(stc.STC_LEX_CPP)
-            set_cpp_style(self)
         elif syntax == 'fortran':
             self.SetLexer(stc.STC_LEX_FORTRAN)
-            set_fortran_style(self)
         elif syntax == 'f77':
             self.SetLexer(stc.STC_LEX_F77)
-            set_f77_style(self)
-        elif syntax == 'c++':
-            self.SetLexer(stc.STC_LEX_CPP)
-            set_cpp_style(self)
         elif syntax == 'none':
             self.SetLexer(stc.STC_LEX_NULL)
         else:
@@ -452,23 +443,66 @@ class piScopeSTC(PythonCompletionSyntaxMixin, stc.StyledTextCtrl):
                 self.SetLexer(stc.STC_LEX_NULL)
             self.set_checking_mode('off')
 
+        self.custom_recolor()
         if self._syntax == 'python':
             self._schedule_syntax_check()
         else:
             self._clear_syntax_diagnostics()
 
-    def reset_style(self):
+    def custom_recolor(self):
+        """
+        Update the document palette without changing its lexer or contents.
+        """
+        background = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+        foreground = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+        dark = wx.SystemSettings.GetAppearance().IsDark()
+        self.StyleSetBackground(stc.STC_STYLE_DEFAULT, background)
+        self.reset_style(foreground if dark else wx.Colour("#440000"))
+
+        syntax_style = {
+            'python': set_python_style,
+            'c': set_cpp_style,
+            'c++': set_cpp_style,
+            'fortran': set_fortran_style,
+            'f77': set_f77_style,
+        }.get(self._syntax)
+        if syntax_style is not None:
+            syntax_style(self)
+
+        if dark:
+            syntax_colours = {
+                (0, 0, 127): "#9DC8FF",
+                (0, 0, 255): "#9DC8FF",
+                (0, 127, 0): "#8FBF8F",
+                (0, 247, 0): "#8FBF8F",
+                (0, 127, 127): "#95D9CC",
+                (127, 0, 0): "#E5AF95",
+                (127, 0, 127): "#E5AF95",
+                (127, 127, 127): "#B6B6B6",
+            }
+            background_rgb = background.Get()[:3]
+            for style in range(stc.STC_STYLE_DEFAULT):
+                if self.StyleGetBackground(style).Get()[:3] == background_rgb:
+                    rgb = self.StyleGetForeground(style).Get()[:3]
+                    self.StyleSetForeground(style, syntax_colours.get(rgb, foreground))
+        self.StyleSetBackground(stc.STC_STYLE_LINENUMBER,
+                                wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNFACE))
+        self.StyleSetForeground(stc.STC_STYLE_LINENUMBER, foreground)
+        self.SetCaretForeground(foreground if dark else wx.BLUE)
+        self.SetSelForeground(True, wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHTTEXT))
+        self.SetSelBackground(True, wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHT))
+        self.Refresh()
+
+    def reset_style(self, foreground):
         # Make some styles,  The lexer defines what each style is used for, we
         # just have to define what each style looks like.  This set is adapted from
         # Scintilla sample property files.
 
         # Global default styles for all languages
         self.StyleSetSpec(stc.STC_STYLE_DEFAULT,
-                          "fore:#440000,face:%(mono)s,size:%(size)d" % faces)
+                          "face:%(mono)s,size:%(size)d" % faces)
+        self.StyleSetForeground(stc.STC_STYLE_DEFAULT, foreground)
         self.StyleClearAll()  # Reset all to be like the default
-        # Global default styles for all languages
-        self.StyleSetSpec(stc.STC_STYLE_DEFAULT,
-                          "fore:#440000,face:%(mono)s,size:%(size)d" % faces)
         self.StyleSetSpec(stc.STC_STYLE_LINENUMBER,
                           "back:#C0C0C0,face:%(helv)s,size:%(size2)d" % faces)
         self.StyleSetSpec(stc.STC_STYLE_CONTROLCHAR, "face:%(other)s" % faces)
@@ -2010,6 +2044,16 @@ class ScriptEditorFrame(FrameWithWindowList):
         self.Bind(wx.EVT_UPDATE_UI, self.onUpdateUI)
         self.Bind(wx.EVT_CLOSE, self.onWindowClose)
         self.Show()
+
+        self.CScheme = 'custom'
+        self.custom_recolor()
+
+    def custom_recolor(self):
+        """
+        Update the detached editor frame's background.
+        """
+        self.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNFACE))
+        self.Refresh()
 
     def onUpdateUI(self, evt):
         if evt.GetId() == wx.ID_COPY:

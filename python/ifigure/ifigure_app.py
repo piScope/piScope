@@ -426,6 +426,7 @@ class ifigure_app(BookViewerFrame):
 #                     "Quit piScope"," Terminate the program",
 #                     self.onQuit)
         self.Bind(wx.EVT_CLOSE, self.onAppWindowClose)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self.onSystemColourChanged)
         # plot menu
 #       self.plotmenu = wx.Menu()
 #       self.menuBar.Append(self.plotmenu,"Plot")
@@ -1385,6 +1386,13 @@ class ifigure_app(BookViewerFrame):
         """
         self._remote_closing = True
         self.Close()
+
+    def onSystemColourChanged(self, evt):
+        from ifigure.utils.widget_cscheme import set_scheme_tree
+
+        for window in wx.GetTopLevelWindows():
+            set_scheme_tree(window)
+        evt.Skip()
 
     def onAppWindowClose(self, e):
 

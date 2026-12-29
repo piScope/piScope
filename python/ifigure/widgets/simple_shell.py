@@ -5,6 +5,8 @@ import time
 from ifigure.utils.wx3to4 import isWX3
 from os.path import expanduser, abspath
 import wx
+from wx import stc
+from wx.py.editwindow import FACES
 import ifigure
 import os
 import sys
@@ -359,6 +361,36 @@ class SimpleShell(ShellBase):
         self.st_flag = False
 
         self._auto_complete = True
+
+        self.CScheme = 'custom'
+        self.custom_recolor()
+
+    def custom_recolor(self):
+        """
+        Update the shell's Scintilla styles for the current appearance.
+        """
+        background = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+        foreground = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+        faces = dict(FACES, backcol=background.GetAsString(wx.C2S_HTML_SYNTAX))
+        self.StyleSetForeground(stc.STC_STYLE_DEFAULT, foreground)
+        self.setStyles(faces)
+
+        if wx.SystemSettings.GetAppearance().IsDark():
+            # wx.py's Python lexer styles use a palette intended for light backgrounds.
+            syntax_colours = (
+                ((stc.STC_P_COMMENTLINE, stc.STC_P_COMMENTBLOCK), "#8FBF8F"),
+                ((stc.STC_P_STRING, stc.STC_P_CHARACTER, stc.STC_P_TRIPLE,
+                  stc.STC_P_TRIPLEDOUBLE), "#E5AF95"),
+                ((stc.STC_P_WORD, stc.STC_P_CLASSNAME), "#9DC8FF"),
+                ((stc.STC_P_DEFNAME,), "#95D9CC"),
+            )
+            for styles, colour in syntax_colours:
+                for style in styles:
+                    self.StyleSetForeground(style, colour)
+            self.StyleSetBackground(stc.STC_P_TRIPLEDOUBLE, background)
+
+        self.SetCaretForeground(wx.RED if self.noteMode else foreground)
+        self.Refresh()
 
     def onSetFocus(self, evt):
         evt.Skip()

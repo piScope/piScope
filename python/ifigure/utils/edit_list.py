@@ -5068,9 +5068,11 @@ class EditListCore(object):
                 sizer.AddGrowableCol(1)
 
         self.list = list
+        self.recolor()
 
+    def recolor(self):
         import ifigure.utils.widget_cscheme as csc
-        csc.set_bgcolor_tree(self, "form")
+        csc.set_scheme_tree(self, "form")
 
     def GetValue(self):
         v = []

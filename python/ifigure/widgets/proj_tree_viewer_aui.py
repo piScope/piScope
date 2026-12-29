@@ -394,6 +394,10 @@ class ProjTreeViewerPopUp(wx.Menu):
 
 
 class TreeCtrl(wx.TreeCtrl):
+    def __init__(self, *args, **kwargs):
+        wx.TreeCtrl.__init__(self, *args, **kwargs)
+        self.CScheme = 'custom'
+        
     def OnCompareItems(self, item1, item2):
         t1 = self.GetPyData(item1)
         t2 = self.GetPyData(item2)
@@ -419,11 +423,9 @@ class TreeCtrl(wx.TreeCtrl):
         o = super(self.__class__, self)
         return tree_SetItemData(o, *args, **kwargs)
 
+    def custom_recolor(self):
+        pass
 
-#    def SelectItem(self, *args, **kargs):
-#        wx.TreeCtrl.SelectItem(self, *args, **kargs)
-#        print 'Selcting', args
-#        traceback.print_stack()
 if use_agw:
     class myAgwAuiNotebook(wx.lib.agw.aui.AuiNotebook):
         def OnTabBeginDrag(self, evt):
@@ -475,12 +477,15 @@ class ProjTreeViewer(wx.Panel):
 
         # panel1 (tree)
         p = wx.Panel(self.nb)
-        p.SetBackgroundColour(wxNamedColour('White'))
+        #p.SetBackgroundColour(wxNamedColour('White'))
+        p.CScheme = 'tree'
         p.SetSizer(wx.BoxSizer(wx.VERTICAL))
+
         self._move_mode = False
         self.tree = TreeCtrl(p, wx.ID_ANY,
                              wx.DefaultPosition, (1, 1),
                              wx.TR_HAS_BUTTONS | wx.TR_LINES_AT_ROOT)
+
         p.GetSizer().Add(self.tree, 1, wx.EXPAND)
         self.nb.AddPage(p, 'Project Tree')
         self.tree.parent = self.nb
@@ -597,7 +602,7 @@ class ProjTreeViewer(wx.Panel):
         if evt.IsShown() and not self._project_tree_split:
             self._project_tree_split = True
             wx.CallAfter(self._split_project_tree)
-        evt.Skip()        
+        evt.Skip()
 
     def _split_project_tree(self):
         # Split and set minimum height of each segment.
