@@ -7,7 +7,8 @@ import threading
 import time
 import traceback
 
-from ifigure.utils.wx3to4 import tree_InsertItemBefore, wxNamedColour, tree_GetItemData, tree_SetItemData
+from ifigure.utils.wx3to4 import tree_InsertItemBefore, tree_GetItemData, tree_SetItemData
+from ifigure.utils.widget_cscheme import set_scheme_tree
 
 import ifigure.utils.debug as debug
 from ifigure.widgets.command_history import CommandHistory
@@ -397,7 +398,7 @@ class TreeCtrl(wx.TreeCtrl):
     def __init__(self, *args, **kwargs):
         wx.TreeCtrl.__init__(self, *args, **kwargs)
         self.CScheme = 'custom'
-        
+
     def OnCompareItems(self, item1, item2):
         t1 = self.GetPyData(item1)
         t2 = self.GetPyData(item2)
@@ -424,7 +425,29 @@ class TreeCtrl(wx.TreeCtrl):
         return tree_SetItemData(o, *args, **kwargs)
 
     def custom_recolor(self):
-        pass
+        """
+        Update the tree background and the text colors of existing items.
+        """
+        self.SetBackgroundColour(self.GetParent().GetBackgroundColour())
+        self.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+        self._suppressed_colour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
+
+        root = self.GetRootItem()
+        items = [root] if root.IsOk() else []
+        while items:
+            item = items.pop()
+            treedict = self.GetPyData(item)
+            if isinstance(treedict, TreeDict):
+                self.recolor_item(item, treedict)
+            child, cookie = self.GetFirstChild(item)
+            while child.IsOk():
+                items.append(child)
+                child, cookie = self.GetNextChild(item, cookie)
+        self.Refresh()
+
+    def recolor_item(self, item, treedict):
+        colour = self._suppressed_colour if treedict.is_suppress() else self.GetForegroundColour()
+        self.SetItemTextColour(item, colour)
 
 if use_agw:
     class myAgwAuiNotebook(wx.lib.agw.aui.AuiNotebook):
@@ -477,8 +500,7 @@ class ProjTreeViewer(wx.Panel):
 
         # panel1 (tree)
         p = wx.Panel(self.nb)
-        #p.SetBackgroundColour(wxNamedColour('White'))
-        p.CScheme = 'tree'
+        p.CScheme = 'form'
         p.SetSizer(wx.BoxSizer(wx.VERTICAL))
 
         self._move_mode = False
@@ -488,6 +510,7 @@ class ProjTreeViewer(wx.Panel):
 
         p.GetSizer().Add(self.tree, 1, wx.EXPAND)
         self.nb.AddPage(p, 'Project Tree')
+        set_scheme_tree(p)
         self.tree.parent = self.nb
         self.dt1 = ProjViewerDropTarget(self)
         self.tree.SetDropTarget(self.dt1)
@@ -722,12 +745,7 @@ class ProjTreeViewer(wx.Panel):
                 img = treedict.get_classimage()
                 self.tree.SetItemImage(item, img)
                 treedict._image_update = True
-            if treedict.is_suppress():
-                self.tree.SetItemTextColour(item,
-                                            wxNamedColour('Grey'))
-            else:
-                self.tree.SetItemTextColour(item,
-                                            wxNamedColour('Black'))
+            self.tree.recolor_item(item, treedict)
 
 #        print time.time()-t0; t0=time.time()
 #        print sdict.get_full_path()
@@ -1396,9 +1414,7 @@ class ProjTreeViewer(wx.Panel):
 
         if treedict is sel_dict:
             self.tree.SelectItem(parent2)
-        if treedict.is_suppress():
-            self.tree.SetItemTextColour(parent2,
-                                        wxNamedColour('Grey'))
+        self.tree.recolor_item(parent2, treedict)
 #         if treedict.can_have_child():
         if treedict.num_child() != 0:
             self.tree.SetItemHasChildren(parent2)
@@ -1504,9 +1520,7 @@ class ProjTreeViewer(wx.Panel):
             parent2 = self.tree.InsertItem(pitem, sib, label, img)
         if treedict is sel_dict:
             self.tree.SelectItem(parent2)
-        if treedict.is_suppress():
-            self.tree.SetItemTextColour(parent2,
-                                        wxNamedColour('Grey'))
+        self.tree.recolor_item(parent2, treedict)
 
         if treedict.num_child() != 0:
             self.tree.SetItemHasChildren(parent2)
