@@ -119,6 +119,7 @@ class Panel0(wx.Panel):
     """
     a panel to place edit_list widgets
     """
+    CScheme = 'form'
 
     def send_event(self, obj, evt):
         self.GetParent().send_event(obj, evt)
@@ -701,6 +702,8 @@ class AxesRangeParamPanel(wx.Panel):
 
 
 class BitmapButtons(wx.Panel):
+    CScheme = 'form'
+
     def __init__(self, *args, **kargs):
         super(BitmapButtons, self).__init__(*args, **kargs)
         self.Controls = []
@@ -837,6 +840,11 @@ class BitmapButtons(wx.Panel):
     def GetValue(self, val):
         return self._val
 
+    def SetBackgroundColour(self, colour):
+        super(BitmapButtons, self).SetBackgroundColour(colour)
+        for btn in self._btn:
+            btn.SetBackgroundColour(colour)
+        return True
 
 class Color(BitmapButtons):
     def _a2n(self, value):
@@ -1638,7 +1646,9 @@ def textctrl_mixin_do_init(self, *args, **kargs):
     setfocus_event = kargs.pop('setfocus_event', False)
     self._validator = kargs.pop('validator', None)
     self._validator_param = kargs.pop('validator_param', None)
+    
 
+    roflag = wx.TE_READONLY & kargs['style']
     flag = wx.TE_MULTILINE & kargs['style']
     if 'nlines' in kargs:
         nlines = kargs['nlines']
@@ -1654,6 +1664,9 @@ def textctrl_mixin_do_init(self, *args, **kargs):
 
     if flag == 0:
         self.Bind(wx.EVT_TEXT_ENTER, self.onEnter)
+
+    if roflag != 0:
+        self.CScheme='form'
 
     dt1 = TextDropTarget(self)
     self.SetDropTarget(dt1)
@@ -2022,7 +2035,7 @@ class RichTextCtrlCopyPaste(RichTextCtrl, _textctrl_mixin):
 class TextCtrlCopyPasteFloat(TextCtrlCopyPaste):
     def GetValue(self):
         try:
-            return  float(wx.TextCtrl.GetValue(self))
+            return float(wx.TextCtrl.GetValue(self))
         except ValueError:
             pass
         return 0.0
@@ -2039,7 +2052,7 @@ class TextCtrlCopyPasteFloat(TextCtrlCopyPaste):
 class TextCtrlCopyPasteInt(TextCtrlCopyPaste):
     def GetValue(self):
         try:
-            return  int(wx.TextCtrl.GetValue(self))
+            return int(wx.TextCtrl.GetValue(self))
         except ValueError:
             pass
         return 0
@@ -2476,6 +2489,8 @@ class XYResize(Panel):
 
 
 class CSlider(CustomSingleSlider):
+    CScheme = 'form'
+
     def __init__(self, parent, id, setting=None):
         super(CSlider, self).__init__(parent, id)
         ##
@@ -2843,6 +2858,8 @@ class ComboBoxModifiedELP(Panel):
 
 
 class SelectableELP(Panel):
+    CScheme = 'form'
+
     def __init__(self, parent, id, val=(True, None),
                  setting=None):
         Panel.__init__(self, parent, id)
@@ -4447,7 +4464,8 @@ class EditListCore(object):
                     setting = {}
                 noexpand = setting.pop('noexpand', False)
                 w = TextCtrlCopyPaste(parent[-1], wx.ID_ANY, '',
-                                      style=setting.pop('style', wx.TE_PROCESS_ENTER),
+                                      style=setting.pop(
+                                          'style', wx.TE_PROCESS_ENTER),
                                       **setting)
                 if val[1] is not None:
                     w.SetValue(val[1])
@@ -5025,6 +5043,7 @@ class EditListCore(object):
                         panel_SetToolTip(w, tip[k])
 
             w.Fit()
+
             if UpdateUI is not None:
                 # print("setting update event")
                 w.Bind(wx.EVT_UPDATE_UI, UpdateUI)
@@ -5049,6 +5068,9 @@ class EditListCore(object):
                 sizer.AddGrowableCol(1)
 
         self.list = list
+
+        import ifigure.utils.widget_cscheme as csc
+        csc.set_bgcolor_tree(self, "form")
 
     def GetValue(self):
         v = []
@@ -5164,6 +5186,8 @@ class EditListCore(object):
 
 
 class ScrolledEditListPanel(EditListCore, SP):
+    CScheme = 'form'
+
     def __init__(self, parent, list=None,
                  call_sendevent=None, edge=5, tip=None,):
         SP.__init__(self, parent, wx.ID_ANY)
@@ -5178,6 +5202,8 @@ class ScrolledEditListPanel(EditListCore, SP):
 
 
 class EditListPanel(EditListCore, wx.Panel):
+    CScheme = 'form'
+
     def __init__(self, parent, list=None,
                  call_sendevent=None, edge=5, tip=None,):
         wx.Panel.__init__(self, parent, wx.ID_ANY)

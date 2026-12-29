@@ -136,8 +136,8 @@ def pick_unused_port():
 
 
 def pil_to_image(pil, alpha=True):
-    #from PIL import Image
-    #import Image
+    # from PIL import Image
+    # import Image
     """ Method will convert PIL Image to wx.Image """
     if alpha:
         image = wxEmptyImage(*pil.size)
@@ -157,9 +157,9 @@ def pil_to_image(pil, alpha=True):
 
 def image_to_pil(image):
     #
-    #import Image
+    # import Image
     """ Method will convert wx.Image to PIL Image """
-    #pil = Image.new('RGB', (image.GetWidth(), image.GetHeight()))
+    # pil = Image.new('RGB', (image.GetWidth(), image.GetHeight()))
     # pil.fromstring(image.GetData())
 
     data = image.GetData()
@@ -469,7 +469,7 @@ def GetArtistExtent(a, box=None, renderer=None, canvas=None, force=False):
     if hasattr(a, 'get_window_extent'):
         try:
             if renderer is None:
-                #renderer = a.figure._cachedRenderer
+                # renderer = a.figure._cachedRenderer
                 renderer = a.figure.canvas.get_renderer()
 
             box1 = a.get_window_extent(renderer).extents
@@ -1200,3 +1200,5 @@ class DictDiffer(object):
 
     def unchanged(self):
         return set(o for o in self.intersect if self.past_dict[o] == self.current_dict[o])
+
+
