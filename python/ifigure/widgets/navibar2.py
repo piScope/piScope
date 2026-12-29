@@ -189,6 +189,8 @@ class ButtonPanel(bp.ButtonPanel):
 
 
 class navibar(ButtonPanel):
+    CScheme = "custom"
+
     def __init__(self, parent, id=-1, text='', *args, **kargs):
         super(navibar, self).__init__(parent, id, text, *args, **kargs)
         # mode of action (''=select, 'pan', 'zoom', 'text'....)
@@ -239,6 +241,23 @@ class navibar(ButtonPanel):
         self.pan_crs = pan_crs
         self.threed_crs = threed_crs
         self._curve_mode = 'pp'
+        self.custom_recolor()
+
+    def custom_recolor(self):
+        """
+        Keep the toolbar's fixed-color bitmaps readable in dark appearance.
+        """
+        art = bp.BPArt(self.GetStyle())
+        if wx.SystemSettings.GetAppearance().IsDark():
+            # The toolbar bitmaps were drawn for a light background.
+            art.SetColour(bp.BP_BACKGROUND_COLOUR, wx.Colour(245, 245, 245))
+            border = wx.Colour(215, 215, 215)
+            art.SetColour(bp.BP_BORDER_COLOUR, border)
+            art.SetColour(bp.BP_SEPARATOR_COLOUR, border)
+            art.SetColour(bp.BP_TEXT_COLOUR, wx.BLACK)
+            art.SetColour(bp.BP_BUTTONTEXT_COLOUR, wx.BLACK)
+            art.SetColour(bp.BP_BUTTONTEXT_INACTIVE_COLOUR, wx.Colour(110, 110, 110))
+        self.SetBPArt(art)
 
     @property
     def p1(self):

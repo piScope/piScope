@@ -577,6 +577,7 @@ class VarViewerGridTable(GridTableBase):
 
 
 class VarViewerG(wx.Panel):
+    CScheme = 'form'
     def __init__(self, parent):
         set_default_font()
         wx.Panel.__init__(self, parent)

@@ -146,6 +146,13 @@ class CollapsiblePane0(wx.CollapsiblePane):
         self._size = self.Size
         self._def_size = 20
 
+    def SetBackgroundColour(self, colour):
+        changed = super().SetBackgroundColour(colour)
+        pane = self.GetPane()
+        if pane.SetBackgroundColour(colour):
+            pane.Refresh()
+        return changed
+
     def onCPChanged(self, evt):
         tpx, tpy = self.GetTopLevelParent().GetSize()
         px, py = self.GetParent().GetSize()
@@ -1975,7 +1982,8 @@ class _textctrl_mixin():
         self.SetForegroundColour(wx.RED)
 
     def clear_value_error(self):
-        self.SetForegroundColour(wx.BLACK)
+        colour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+        self.SetForegroundColour(colour)
 
 
 class TextCtrlCopyPaste(wx.TextCtrl, _textctrl_mixin):
@@ -4380,15 +4388,17 @@ class EditListCore(object):
             if setting.pop("no_tlw_resize", True):
                 kwargs["style"] = wx.CP_NO_TLW_RESIZE
             keepwidth = setting.pop("tlb_resize_samewidth", False)
-            colour = setting.pop("colour", wx.Colour(235, 235, 235, 255))
+            colour = setting.pop("colour", None)
             cp = CollapsiblePane0(self, wx.ID_ANY, label=label,
                                   keepwidth=keepwidth,
                                   **kwargs)
 
             sizer0.Add(cp, 0, wx.RIGHT | wx.LEFT | wx.EXPAND)
             p = cp.GetPane()
-            cp.SetBackgroundColour(colour)
-            p.SetBackgroundColour(colour)
+            if colour is None:
+                cp.CScheme = "form"
+            else:
+                cp.SetBackgroundColour(colour)
             sizer = wx.GridBagSizer()
             bsizers.append(sizer)
 

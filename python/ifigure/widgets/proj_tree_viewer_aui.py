@@ -395,9 +395,9 @@ class ProjTreeViewerPopUp(wx.Menu):
 
 
 class TreeCtrl(wx.TreeCtrl):
+    CScheme = 'custom'
     def __init__(self, *args, **kwargs):
         wx.TreeCtrl.__init__(self, *args, **kwargs)
-        self.CScheme = 'custom'
 
     def OnCompareItems(self, item1, item2):
         t1 = self.GetPyData(item1)
@@ -450,7 +450,29 @@ class TreeCtrl(wx.TreeCtrl):
         self.SetItemTextColour(item, colour)
 
 if use_agw:
+    class ProjectTreeTabArt(aui.AuiDefaultTabArt):
+        def SetDefaultColours(self, base_colour=None):
+            if wx.SystemSettings.GetAppearance().IsDark():
+                super().SetDefaultColours(wx.Colour(48, 48, 48))
+                # AGW's default active gradient includes a hard-coded white stop.
+                self._tab_bottom_colour = wx.Colour(68, 68, 68)
+                self._tab_gradient_highlight_colour = wx.Colour(78, 78, 78)
+            else:
+                super().SetDefaultColours(base_colour)
+
     class myAgwAuiNotebook(wx.lib.agw.aui.AuiNotebook):
+        CScheme = "custom"
+
+        def custom_recolor(self):
+            """
+            Refresh the tab art and labels in every split of the notebook.
+            """
+            self.SetArtProvider(ProjectTreeTabArt())
+            foreground = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+            for index in range(self.GetPageCount()):
+                self.SetPageTextColour(index, foreground)
+            self.Refresh()
+
         def OnTabBeginDrag(self, evt):
             #        self.CaptureMouse()
             super(myAgwAuiNotebook, self).OnTabBeginDrag(evt)
@@ -571,6 +593,8 @@ class ProjTreeViewer(wx.Panel):
 
         self.nb.AddPage(self.consol, 'Console')
         self.nb.AddPage(self.ch, 'History')
+        if use_agw:
+            self.nb.custom_recolor()
 
         self.Bind(wx.EVT_TREE_ITEM_EXPANDING,
                   self.OnExpandItem)
