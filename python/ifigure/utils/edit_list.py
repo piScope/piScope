@@ -14,6 +14,7 @@
 #               setting = {"text":'check box label'}
 from ifigure.widgets.miniframe_with_windowlist import WithWindowList_MixIn
 from collections import OrderedDict, deque
+from ifigure.utils.widget_cscheme import set_scheme_tree
 from wx import ScrolledWindow as SP
 from ifigure.utils.wx3to4 import GridSizer, FlexGridSizer, wxBitmapComboBox, wxEmptyImage, TextEntryDialog, panel_SetToolTip
 import ifigure.utils.debug as debug
@@ -5081,8 +5082,7 @@ class EditListCore(object):
         self.recolor()
 
     def recolor(self):
-        import ifigure.utils.widget_cscheme as csc
-        csc.set_scheme_tree(self, "form")
+        set_scheme_tree(self, "form")
 
     def GetValue(self):
         v = []
@@ -5241,6 +5241,8 @@ class EditListPanel(EditListCore, wx.Panel):
 
 
 class EditListDialog(wx.Dialog):
+    CScheme = "form"
+
     def __init__(self, parent, id, title='', list=None,
                  style=wx.DEFAULT_DIALOG_STYLE,
                  tip=None, pos=(-1, -1), size=(-1, -1), nobutton=False,
@@ -5248,6 +5250,7 @@ class EditListDialog(wx.Dialog):
                  endmodal_value=None):
         wx.Dialog.__init__(self, parent, id=id, title=title, pos=pos,
                            size=size, style=style)
+        set_scheme_tree(self, "form")
         self.endmodal_value = endmodal_value
         self.nobutton = nobutton
         vbox = wx.BoxSizer(wx.VERTICAL)
@@ -5297,11 +5300,14 @@ class EditListDialog(wx.Dialog):
 
 
 class EditListDialogTab(wx.Dialog):
+    CScheme = "form"
+
     def __init__(self, parent, id, title='', tab=None, list=None,
                  style=wx.DEFAULT_DIALOG_STYLE,
                  tip=None, pos=None, size=(-1, -1), nobutton=False,
                  add_palette=False):
         wx.Dialog.__init__(self, parent, id=id, title=title,  style=style)
+        set_scheme_tree(self, "form")
         self.nobutton = nobutton
         vbox = wx.BoxSizer(wx.VERTICAL)
         self.list = list

@@ -1,12 +1,15 @@
 import wx
 from ifigure.utils.setting_parser import iFigureSettingParser as SP
 from ifigure.utils.edit_list import EditListPanel
+from ifigure.utils.widget_cscheme import set_scheme_tree
 import ifigure.widgets.dialog as dialog
 
 pref = 'pref.file_helper'
 
 
 class FileHelperDialog(wx.Dialog):
+    CScheme = "form"
+
     def __init__(self, parent, id=-1, title="File Action Setting"):
 
         p = SP().set_rule('file',
@@ -16,6 +19,7 @@ class FileHelperDialog(wx.Dialog):
 
         wx.Dialog.__init__(self, parent, id, title,
                            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        set_scheme_tree(self, "form")
 
         self.mainSizer = wx.BoxSizer(wx.VERTICAL)
         self.SetSizer(self.mainSizer)

@@ -3,6 +3,8 @@ import wx.stc as stc
 
 
 class DlgMessageScroll(wx.Dialog):
+    CScheme = "custom"
+
     def __init__(self, *args, **kargs):
         wx.Dialog.__init__(self, *args,
                            style=wx.CAPTION |
@@ -20,7 +22,7 @@ class DlgMessageScroll(wx.Dialog):
         self.tip.SetMarginWidth(1, 0)
         self.tip.SetMarginWidth(2, 0)
 
-        self.tip.StyleSetBackground(wx.stc.STC_STYLE_DEFAULT, (210, 210, 210))
+        self.custom_recolor()
 
         vbox.Add(self.tip, 1, wx.EXPAND | wx.ALL, 5)
         button1 = wx.Button(panel, label="O.K.")
@@ -34,12 +36,24 @@ class DlgMessageScroll(wx.Dialog):
         #self.tip.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
         # self.Hide()one
 
+    def custom_recolor(self):
+        """
+        Apply the system text colors to the traceback box.
+        """
+        colour = wx.SystemSettings.GetColour
+        foreground = colour(wx.SYS_COLOUR_WINDOWTEXT)
+        self.tip.StyleSetBackground(stc.STC_STYLE_DEFAULT, colour(wx.SYS_COLOUR_WINDOW))
+        self.tip.StyleSetForeground(stc.STC_STYLE_DEFAULT, foreground)
+        self.tip.StyleClearAll()
+        self.tip.SetCaretForeground(foreground)
+        self.tip.SetSelBackground(True, colour(wx.SYS_COLOUR_HIGHLIGHT))
+        self.tip.SetSelForeground(True, colour(wx.SYS_COLOUR_HIGHLIGHTTEXT))
+        self.tip.Refresh()
+
     def update(self, error):
         try:
             self.tip.SetEditable(True)
             self.tip.SetText(error)
-            self.tip.StyleClearAll()
-
             self.tip.SetEditable(False)
             self.tip.SetReadOnly(True)
 
