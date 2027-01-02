@@ -130,6 +130,53 @@ btasks3 = [('copy_cb', 'copy.png', 0, 'copy image to clipboard'),
            #         ('trash', 'trash.png', 0, 'delete page')
            ]
 
+_action_icon_tasks = {"copy_cb", "save_pic", "mail_pic", "toggle_prop"}
+
+
+def _action_bitmap(task, dark):
+    """Draw a 16-pixel toolbar glyph with a distinct silhouette."""
+    pixels = np.zeros((16, 16, 4), dtype=np.uint8)
+    if dark:
+        outline, fill = (185, 196, 205, 255), (69, 80, 90, 255)
+        blue, amber = (119, 174, 224, 255), (225, 183, 115, 255)
+        envelope_fill, teal = (84, 67, 50, 255), (116, 191, 182, 255)
+    else:
+        outline, fill = (59, 75, 91, 255), (231, 237, 243, 255)
+        blue, amber = (39, 95, 158, 255), (150, 83, 22, 255)
+        envelope_fill, teal = (250, 230, 193, 255), (26, 116, 108, 255)
+
+    if task == "copy_cb":
+        pixels[1:12, 2:11] = outline
+        pixels[2:11, 3:10] = fill
+        pixels[4:15, 6:15] = outline
+        pixels[5:14, 7:14] = fill
+        pixels[7:12:2, 8:13] = outline
+    elif task == "save_pic":
+        pixels[1:15, 2:14] = blue
+        pixels[1, 13] = 0
+        pixels[2:7, 4:11] = fill
+        pixels[2:6, 8:10] = outline
+        pixels[9:14, 4:12] = fill
+        pixels[10:12, 5:11] = outline
+    elif task == "mail_pic":
+        pixels[4:13, 1:15] = amber
+        pixels[5:12, 2:14] = envelope_fill
+        steps = np.arange(6)
+        pixels[5 + steps, 2 + steps] = amber
+        pixels[5 + steps, 13 - steps] = amber
+    else:  # Properties
+        pixels[1:15, 2:14] = outline
+        pixels[2:14, 3:13] = fill
+        pixels[2:4, 3:13] = teal
+        pixels[6:13:3, 4:6] = outline
+        pixels[6:13:3, 7:12] = outline
+
+    image = wx.Image(16, 16)
+    image.SetData(pixels[:, :, :3].tobytes())
+    image.SetAlpha(pixels[:, :, 3].tobytes())
+    return image.ConvertToBitmap()
+
+
 hotspot = {'zoom': [5, 5], 'circle': [8, 8], 'rect': [8, 8],
            'curve': [10, 10], 'curve2': [10, 10],
            'line': [2, 15], 'pan': [8, 8]}
@@ -172,7 +219,11 @@ class ButtonInfo(bp.ButtonInfo):
 
     def set_bitmap_appearance(self, dark):
         if dark and self._dark_bitmaps is None:
-            normal, selected = map(bitmap_for_dark_background, self._light_bitmaps[:2])
+            if self.btask in _action_icon_tasks:
+                normal = _action_bitmap(self.btask, dark=True)
+                selected = make_bitmap_with_bluebox(normal)
+            else:
+                normal, selected = map(bitmap_for_dark_background, self._light_bitmaps[:2])
             self._dark_bitmaps = (normal, selected, bp.MakeDisabledBitmap(normal))
         bitmaps = self._dark_bitmaps if dark else self._light_bitmaps
         self.bitmap1, self.bitmap2, disabled = bitmaps
@@ -269,6 +320,9 @@ class navibar(ButtonPanel):
         """
         self._dark_icons = wx.SystemSettings.GetAppearance().IsDark()
         art = bp.BPArt(self.GetStyle())
+        # AGW shares wx.WHITE_BRUSH between providers. Give this toolbar its own
+        # brush so changing the selection color cannot alter the light default.
+        art._selection_brush = wx.Brush(wx.WHITE)
         if self._dark_icons:
             art.SetColour(bp.BP_BACKGROUND_COLOUR, wx.Colour(37, 37, 37))
             border = wx.Colour(75, 75, 75)
@@ -398,10 +452,12 @@ class navibar(ButtonPanel):
                     im.ConvertAlphaToMask()
                 crs = wx.Cursor(im)
 
+            if btask in _action_icon_tasks:
+                image = _action_bitmap(btask, dark=False)
             btnl = ButtonInfo(self, wx.ID_ANY, image)
+            btnl.btask = btask
             btnl.set_bitmap_appearance(self._dark_icons)
             btnl.custom_cursor = crs
-            btnl.btask = btask
             btnl.tg = tg
             if hint != '':
                 btnl.SetShortHelp(hint)
